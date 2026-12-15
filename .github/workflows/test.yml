@@ -1,0 +1,50 @@
+# Test ivory on every push and pull request; on main, once the tests pass,
+# publish lines.json for the README badge as the asset of the "badge" release.
+# The package itself is built and published by moonchild's repo workflow.
+
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: setup
+        run: pacman -Syu --noconfirm --needed git github-cli sway grim
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: dependencies
+        run: |
+          useradd -m builder
+          mv src /home/builder/src
+          chown -R builder: /home/builder/src
+          cd /home/builder/src
+          # shellcheck disable=SC2046 # one word per dependency
+          pacman -S --noconfirm --needed --asdeps $(runuser -u builder -- makepkg --printsrcinfo |
+            awk '/^\t(make|check)?depends = /{print $3}')
+      - name: test
+        run: runuser -u builder -- make -C /home/builder/src test
+      - name: badge
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          printf '{"schemaVersion":1,"label":"lines","message":"%s","color":"e2a91b","labelColor":"140a2e"}\n' \
+            "$(wc -l < /home/builder/src/ivory.c)" > lines.json
+          gh release view badge > /dev/null 2>&1 ||
+            gh release create badge --target "$GITHUB_SHA" --latest=false --title badge --notes "README badge data"
+          gh release upload badge lines.json --clobber

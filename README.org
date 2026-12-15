@@ -1,0 +1,70 @@
+#+HTML: <p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:140a2e,55:3a1f86,100:e2a91b&height=120&section=header&text=Ivory&fontSize=56&fontColor=fff1a8&fontAlignY=40&animation=fadeIn" alt="Ivory" width="100%"></p>
+#+HTML: <p align="center"><img src="assets/ivory-tower.gif" width="100%" alt="the Ivory Tower under a crescent moon, its windows lighting one by one from the bottom up"></p>
+#+HTML: <p align="center"><img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=15&pause=1400&color=D16DFF&center=true&vCenter=true&width=640&lines=a+thin+vertical+bar+for+wayland;the+empress+doesn't+rule.+she+simply+is.;workspaces,+apps,+battery,+clock.+that's+it.;works+with+moonchild.+and+with+the+others.;no+modules.+no+json.+just+config.h." alt="a thin vertical bar for wayland"></p>
+#+HTML: <p align="center"><img src="https://img.shields.io/badge/C-suckless-3a1f86?labelColor=140a2e&logo=c&logoColor=fff1a8" alt="C"> <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fgithub.com%2Ftslight%2Fivory%2Freleases%2Fdownload%2Fbadge%2Flines.json" alt="lines"> <img src="https://img.shields.io/badge/layer--shell-top-d16dff?labelColor=140a2e&logo=wayland&logoColor=fff1a8" alt="layer-shell"> <img src="https://img.shields.io/badge/compositor-moonchild,_or_whatever-fdf6e3?labelColor=140a2e" alt="compositor: moonchild, or whatever"> <img src="https://img.shields.io/badge/the_Empress-in_residence-1abc9c?labelColor=140a2e" alt="the Empress: in residence"> <img src="https://img.shields.io/badge/the_Nothing-outside-8b949e?labelColor=140a2e" alt="the Nothing: outside"></p>
+
+In the heart of Fantastica stands the Ivory Tower, home of the Childlike
+Empress, Moonchild. She doesn't rule; she simply is, and everything else
+arranges itself around her. Ivory is the tower: a thin vertical bar on the
+left edge of the screen, from which she can see her whole realm.
+
+It was born inside [[https://github.com/tslight/moonchild][Moonchild]], the compositor, and was carved out of her so
+that each could go its own way: Moonchild with any bar, Ivory with any
+wlroots-style Wayland compositor.
+
+* What it shows
+
+Top to bottom:
+
+- workspaces (ext-workspace-v1), the current one highlighted
+- open apps on this output's workspace (wlr-foreign-toplevel-management),
+  with their icons, followed by pinned apps that aren't open, dulled
+- battery, coloured as it drains
+- the clock, highlighted while caffeine is on
+
+* What it does
+
+- an app: left click focuses it, middle closes it, right opens another
+  (pinned apps only); resting the pointer on it focuses it too
+- a pinned app: click or rest on it to focus it, or launch it if it isn't open
+- another workspace: click to go there; scroll over the workspaces to step
+  through them
+- the current workspace, the clock or the battery: left click for the
+  launcher, right for the clipboard history, middle for the power menu, each
+  opened beside the bar at the pointer
+- scroll over the apps to step through them, over the battery for brightness,
+  over the clock for volume
+- middle click on empty bar closes the focused app
+
+Caffeine (no idle, no lock) is toggled with SIGRTMIN:
+
+#+begin_src sh
+  pkill -RTMIN -x ivory
+#+end_src
+
+* Requirements
+
+A compositor with wlr-layer-shell. Taskbar and workspaces need
+wlr-foreign-toplevel-management and ext-workspace-v1; without them those parts
+are simply empty. Caffeine needs idle-inhibit.
+
+- Build: wayland, pixman, fcft, libpng, wayland-protocols.
+- Menus: fuzzel, cliphist and wl-clipboard; brightnessctl, wireplumber and
+  waylock for the rest.
+
+* Install
+
+#+begin_src sh
+  make
+  sudo make install
+#+end_src
+
+or, on Arch, =makepkg -si= with the PKGBUILD.
+
+Then start it from your compositor (Moonchild does so itself), e.g. sway:
+
+#+begin_src conf
+  exec ivory
+#+end_src
+
+Configure by editing =config.h= and rebuilding.
