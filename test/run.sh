@@ -58,8 +58,10 @@ cp "$src/ivory.c" "$src/config.h" "$src/Makefile" "$t/build/"
 cp "$src/protocols/"*.xml "$t/build/protocols/"
 check "builds without warnings" make -s -C "$t/build" CFLAGS=-Werror
 make -s -C "$t/build" clean
+cc -c -o "$t/lsan.o" "$src/test/lsan.c"
 check "builds with the sanitizers" make -s -C "$t/build" DEBUG=1 \
-	CFLAGS='-Werror -fsanitize=address,undefined -fno-omit-frame-pointer' LDFLAGS=-fsanitize=address,undefined
+	CFLAGS='-Werror -fsanitize=address,undefined -fno-omit-frame-pointer' \
+	LDFLAGS="-fsanitize=address,undefined $t/lsan.o"
 
 mkdir -p "$t/wl"
 for x in "$WP/stable/xdg-shell/xdg-shell.xml" "$WP/staging/ext-workspace/ext-workspace-v1.xml" \
@@ -87,6 +89,7 @@ sock=$(cd "$t/run" && echo wayland-?)
 soon ls "$t/run/"sway-ipc.*.sock > /dev/null 2>&1
 swaysock=$(echo "$t/run/"sway-ipc.*.sock)
 check "sway is up" soon msg -q -t get_version
+[ $fail -eq 0 ] || { echo "# sway's log:"; tail -n 40 "$t/sway.log" | sed 's/^/# /'; exit 1; }
 check "with nothing reserved" zone 0
 
 xrun ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1 \
