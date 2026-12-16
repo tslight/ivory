@@ -1,0 +1,172 @@
+#+TITLE: Benchmarking
+
+How much memory and CPU ivory uses, how big it is and how fast it starts,
+compared with other Wayland bars: from the smallest suckless ones to the full
+desktop shells. The big table is at the bottom.
+
+* Method
+
+All runs were on an Intel i7-4770HQ (4 cores, 8 threads, Iris Pro graphics)
+under Arch Linux. Every bar ran on the same compositor, sway 1.12, so they
+could all be measured the same way.
+
+** The setup
+
+- sway ran nested, as a window of a small headless host compositor (tinywl),
+  drawing with the real GPU through Mesa. Its output was 1280x720.
+- Each bar was started on its own, with its own home, config, cache and runtime
+  folders.
+- D-Bus and logind were pointed at sockets that don't exist. Commands that
+  could lock, suspend or power off the machine (systemctl, loginctl, the
+  lockers, swayidle, brightnessctl and so on) were replaced with ones that do
+  nothing.
+- *none* is sway with no bar at all: the baseline for what sway costs.
+
+** What was measured
+
+- *Startup*: from launching the bar until sway had moved its windows aside to
+  make room for it. swaybar is started by sway itself, before the clock
+  starts, so it has no startup time.
+- *Idle*: 60 seconds with nothing happening, after a 10-second settle. The
+  clock and battery still update.
+- *Memory*: PSS once settled, which splits shared library pages fairly between
+  the processes using them; RSS is in brackets. Mapped files counts the
+  distinct files (mostly libraries) the bar has mapped, and their size.
+- *Churn*: 30 seconds of the kind of change a bar has to follow: switching
+  workspace every second, and a new foot window opening and closing every
+  2 seconds.
+- *sway's churn CPU* is sway's own CPU over the same 30 seconds: what serving
+  the bar costs the compositor. With no bar it was 0.43%.
+
+Notes on the numbers:
+
+- CPU is the share of one core, summed over every thread of the bar and its
+  child processes, including children that exited during the measurement
+  (helper scripts and the like).
+- Wakeups are context switches per second, summed the same way.
+- Each figure is the median of three measured runs, after one discarded
+  warm-up run.
+
+** What each bar showed
+
+The aim was the same four things ivory shows: workspaces, the open apps,
+battery and clock. Where a bar has no way to show one of them, or needs a
+service that wasn't running, it went without.
+
+| Bar        | Kind              | Config                                                          |
+|------------+-------------------+-----------------------------------------------------------------|
+| ivory      | suckless          | its own config.h: workspaces, app icons, battery, clock, on the left |
+| dwlb       | suckless          | tags, and battery and clock from a script; no taskbar; dwl's IPC isn't there on sway, so it never changes |
+| yambar     | light             | workspaces, the focused app's name, battery, clock               |
+| swaybar    | light             | sway's own bar: workspaces, and battery and clock from a script  |
+| waybar     | mid               | workspaces, app icons, battery, clock, on the left               |
+| eww        | mid               | workspaces, battery, clock, on the left; no taskbar              |
+| ironbar    | mid               | workspaces, app icons, clock, on the left; no battery (it needs UPower) |
+| nwg-panel  | mid               | its default config: two panels with taskbar, clock, a media player and a weather script |
+| quickshell | framework         | an ivory lookalike written in QML: workspaces, app icons, battery, clock |
+| noctalia   | full desktop shell | its default config                                              |
+| dms        | full desktop shell | its default config (DankMaterialShell, packaged as dux-shell), on quickshell |
+
+* Results
+
+| Bar | Startup (ms) | Threads | PSS (RSS), MB | Mapped files (MB) | Idle CPU % | Idle wakeups/s | Churn CPU % | Churn wakeups/s | sway's churn CPU % |
+|-
+| ivory | 60 | 1 | 2.4 (9.9) | 27 (13) | 0.001 | 0.03 | 0.07 | 5.1 | 0.52 |
+| dwlb | 25 | 6 | 4.7 (26.5) | 46 (18) | 0.003 | 0.13 | 0.00 | 0.0 | 0.42 |
+| yambar | 25 | 6 | 4.5 (14.3) | 65 (28) | 0.003 | 0.97 | 0.11 | 15.6 | 0.58 |
+| swaybar | - | 4 | 5.3 (22.5) | 71 (31) | 0.002 | 0.12 | 0.10 | 6.8 | 0.53 |
+| waybar | 104 | 11 | 24.9 (48.0) | 143 (104) | 0.004 | 0.83 | 0.34 | 13.6 | 0.63 |
+| eww | 1041 | 37 | 24.6 (55.6) | 103 (104) | 0.087 | 26.5 | 1.02 | 37.1 | 0.48 |
+| ironbar | 184 | 18 | 65.5 (117.9) | 175 (370) | 0.024 | 3.2 | 0.23 | 20.9 | 0.50 |
+| nwg-panel | 618 | 15 | 52.9 (80.5) | 169 (102) | 1.271 | 18.8 | 1.68 | 35.9 | 0.55 |
+| quickshell | 139 | 10 | 115.8 (162.2) | 146 (355) | 0.000 | 0.0 | 0.32 | 45.4 | 0.49 |
+| noctalia | 276 | 28 | 89.2 (144.8) | 178 (372) | 0.940 | 0.8 | 2.26 | 46.2 | 1.21 |
+| dms | 3960 | 36 | 366.6 (433.7) | 227 (494) | 0.176 | 42.5 | 3.42 | 440.0 | 1.24 |
+| none | - | - | - | - | - | - | - | - | 0.43 |
+
+quickshell's idle wakeups came out slightly below zero in every run: one of
+its threads exits during the idle minute, and its context switches leave the
+count with it. Read it as about zero.
+
+* Findings
+
+1. *ivory is the lightest bar measured.* 2.4 MB PSS, about half of dwlb,
+   yambar and swaybar, a tenth of waybar and eww, and a hundred and fiftieth
+   of dms. It is also the only one with a single thread: dwlb and yambar each
+   start 6, and the shells 28 to 36.
+
+2. *It sleeps.* Over the idle minute ivory woke twice, once for the clock and
+   once for the battery, and used no measurable CPU. dwlb and swaybar woke a few
+   times a minute; yambar and waybar about once a second, ironbar three times,
+   and quickshell hardly at all. eww woke 27 times a second,
+   nwg-panel 19 (and used 1.3% CPU, mostly its weather and media scripts) and
+   dms 42. noctalia woke rarely but used 0.9% CPU the whole time: something in
+   it stays busy rather than waiting.
+
+3. *Following the desktop is cheap.* Under churn ivory used 0.07% CPU, less
+   than any bar that follows it (dwlb used nothing only because it can't see
+   sway's workspaces at all). The full shells used 2 to 3.4%, and also made
+   sway itself work almost three times as hard: 1.2% against 0.4 to 0.6% for
+   everything else, most likely because they redraw larger, animated
+   surfaces.
+
+4. *Startup is 60 ms.* That's slower than dwlb and yambar (25 ms), which draw
+   text only; most of ivory's extra time is probably finding and decoding an
+   icon for every app. It's
+   faster than every other bar that shows icons: waybar 104 ms, quickshell
+   139 ms, ironbar 184 ms, and up to 4 seconds for dms.
+
+5. *What it loads is what it uses.* ivory maps 27 files, 13 MB of them, almost
+   all shared libraries for Wayland, fonts and PNG. The GTK bars map 100 to 175
+   files, and quickshell, noctalia and dms 350 to 500 MB.
+
+* Size
+
+Lines of code, not counting blanks or comments (tokei), where the source was
+at hand; installed size from the Arch package or the build, not counting the
+libraries each one needs (GTK, Qt and so on).
+
+| Bar        | Language     | Version         | SLOC   | Installed    |
+|------------+--------------+-----------------+--------+--------------|
+| ivory      | C            | this tree       | 1,591  | 84 KB        |
+| dwlb       | C            | 48dbe00         | 1,739  | 146 KB       |
+| yambar     | C            | 1.11.0          | 17,535 | 368 KB       |
+| swaybar    | C            | sway 1.12       | -      | 115 KB       |
+| waybar     | C++ (GTK 3)  | 0.16.0          | -      | 3.4 MB       |
+| eww        | Rust (GTK 3) | 0.6.0           | 10,267 | 22 MB        |
+| ironbar    | Rust (GTK 4) | 0.19.1          | -      | 26 MB        |
+| nwg-panel  | Python (GTK 3) | 0.12.4        | -      | 4.3 MB       |
+| quickshell | C++ (Qt), QML | 0.3.2          | -      | 6.1 MB       |
+| noctalia   | C++          | 5.7.0           | -      | 38 MB        |
+| dms        | QML, Go      | dux-shell 2.1.2 | -      | 83 MB, plus quickshell |
+
+* Suggestions
+
+1. *Keep it to one thread and no polling.* That's where the idle numbers come
+   from. Every bar that wakes often in the table does so because of a timer or
+   a script it runs.
+
+2. *Startup could drop toward dwlb's 25 ms* by loading the icons after the
+   first frame instead of before it. It's a one-off cost, so it's only worth
+   doing if it stays a few lines.
+
+3. *Benchmark ivory on moonchild too.* This run used sway so that every bar
+   could be measured the same way; moonchild's own benchmark has no bar
+   running, so the pair has never been measured together.
+
+* Everything
+
+| Bar | Language | Version | SLOC | Installed | Threads | Startup ms | PSS MB | RSS MB | Mapped files | Mapped MB | Idle CPU % | Idle wakeups/s | Churn CPU % | Churn wakeups/s | sway idle CPU % | sway churn CPU % |
+|-
+| ivory | C | this tree | 1,591 | 84 KB | 1 | 60 | 2.4 | 9.9 | 27 | 13 | 0.001 | 0.03 | 0.07 | 5.1 | 0.001 | 0.52 |
+| dwlb | C | 48dbe00 | 1,739 | 146 KB | 6 | 25 | 4.7 | 26.5 | 46 | 18 | 0.003 | 0.13 | 0.00 | 0.0 | 0.001 | 0.42 |
+| yambar | C | 1.11.0 | 17,535 | 368 KB | 6 | 25 | 4.5 | 14.3 | 65 | 28 | 0.003 | 0.97 | 0.11 | 15.6 | 0.002 | 0.58 |
+| swaybar | C | sway 1.12 | - | 115 KB | 4 | - | 5.3 | 22.5 | 71 | 31 | 0.002 | 0.12 | 0.10 | 6.8 | 0.001 | 0.53 |
+| waybar | C++ | 0.16.0 | - | 3.4 MB | 11 | 104 | 24.9 | 48.0 | 143 | 104 | 0.004 | 0.83 | 0.34 | 13.6 | 0.001 | 0.63 |
+| eww | Rust | 0.6.0 | 10,267 | 22 MB | 37 | 1041 | 24.6 | 55.6 | 103 | 104 | 0.087 | 26.5 | 1.02 | 37.1 | 0.027 | 0.48 |
+| ironbar | Rust | 0.19.1 | - | 26 MB | 18 | 184 | 65.5 | 117.9 | 175 | 370 | 0.024 | 3.2 | 0.23 | 20.9 | 0.001 | 0.50 |
+| nwg-panel | Python | 0.12.4 | - | 4.3 MB | 15 | 618 | 52.9 | 80.5 | 169 | 102 | 1.271 | 18.8 | 1.68 | 35.9 | 0.043 | 0.55 |
+| quickshell | C++/QML | 0.3.2 | - | 6.1 MB | 10 | 139 | 115.8 | 162.2 | 146 | 355 | 0.000 | 0.0 | 0.32 | 45.4 | 0.001 | 0.49 |
+| noctalia | C++ | 5.7.0 | - | 38 MB | 28 | 276 | 89.2 | 144.8 | 178 | 372 | 0.940 | 0.8 | 2.26 | 46.2 | 0.001 | 1.21 |
+| dms | QML/Go | dux-shell 2.1.2 | - | 83 MB | 36 | 3960 | 366.6 | 433.7 | 227 | 494 | 0.176 | 42.5 | 3.42 | 440.0 | 0.014 | 1.24 |
+| none | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 0.000 | 0.43 |

@@ -79,9 +79,11 @@ check "the test client builds" cc -std=c11 -Wall -Wextra -Wno-unused-parameter -
 [ $fail -eq 0 ] || exit 1
 
 echo "# starting sway headless"
+# a copy, without the cap_sys_nice Arch gives sway, which containers refuse to exec
+cp "$(command -v "$SWAY")" "$t/sway"
 printf 'xwayland disable\nfocus_follows_mouse no\n' > "$t/sway.conf"
 env -i PATH="$PATH" HOME="$t" XDG_RUNTIME_DIR="$t/run" WLR_BACKENDS=headless WLR_RENDERER=pixman \
-	WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1 "$SWAY" -c "$t/sway.conf" > "$t/sway.log" 2>&1 &
+	WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1 "$t/sway" -c "$t/sway.conf" > "$t/sway.log" 2>&1 &
 sw=$!
 pids="$pids $sw"
 soon ls "$t/run/wayland-"? > /dev/null 2>&1
