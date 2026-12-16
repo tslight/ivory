@@ -944,10 +944,10 @@ menuat(Bar *b, const char *const *cmd)
 	unsetenv("MENUOUTPUT");
 }
 
-/* an open app: left focuses it, right opens another, middle closes it; a pinned app:
- * launch it; another workspace: go there; the current one, the clock or battery: left
- * the launcher, right the clipboard, middle the power menu; empty bar: middle closes
- * the current app */
+/* an open app: left focuses it, right opens another; a pinned app: launch it; another
+ * workspace: left goes there, right moves the window there and follows, middle only moves
+ * it; the current one, the clock or battery: left the launcher, right the clipboard;
+ * empty bar: the splits; middle elsewhere closes the app clicked, else the current one */
 static void
 barclick(Bar *b, uint32_t button)
 {
@@ -969,7 +969,8 @@ barclick(Bar *b, uint32_t button)
 		snprintf(v, sizeof(v), "%zu", i + 1);
 		setenv("WS", v, 1);
 		spawn(button == BTN_RIGHT ? wsfollow : wsmove);
-	} else if (button == BTN_MIDDLE) { /* closes the app clicked, else the current one */
+		unsetenv("WS");
+	} else if (button == BTN_MIDDLE) {
 		wl_list_for_each(t, &tasks, link)
 			if (h && h->kind == HitTask ? t == h->t
 					: !t->parent && hasout(&t->outs, b->out) && current(t))
@@ -1107,8 +1108,7 @@ pointerframe(void *data, struct wl_pointer *p)
 		scrollwhat = -1;
 	if (pbar && (axis120 || axisv))
 		barscrolled(pbar, (axisfinger && !axisinv ? -1 : 1) * (axis120 ? axis120 * scrollstep / 120 : axisv));
-	axisv = 0;
-	axis120 = axisinv = axisstop = 0;
+	axisv = axis120 = axisinv = axisstop = 0;
 }
 
 static void

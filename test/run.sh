@@ -33,20 +33,18 @@ alive() { kill -0 "$1" 2>/dev/null; }
 dead() { ! alive "$1"; }
 
 WP=$(pkg-config --variable=pkgdatadir wayland-protocols)
-run() { env -i PATH="$PATH" HOME="$t" XDG_RUNTIME_DIR="$t/run" WAYLAND_DISPLAY="$sock" \
-	SWAYSOCK="$swaysock" XDG_DATA_DIRS=/usr/share "$@"; }
-# in the background, so that $bgpid is the program itself
+# exec'd, so that in the background $! is the program itself
 xrun() { exec env -i PATH="$PATH" HOME="$t" XDG_RUNTIME_DIR="$t/run" WAYLAND_DISPLAY="$sock" \
 	SWAYSOCK="$swaysock" XDG_DATA_DIRS=/usr/share "$@"; }
+run() { (xrun "$@"); }
 c() { run "$t/wltest" "$@"; }
 cbg() { xrun "$t/wltest" "$@" & bgpid=$!; pids="$pids $bgpid"; }
 msg() { run "$SWAYMSG" "$@"; }
 has() { c state | grep -qx "$1"; }
 # how many pixels of colour $2 are in the box $1 (x,y wxh) on screen
 pixels() {
-	n=$(run grim -t ppm -g "$1" - 2>/dev/null | tail -c "$(($(echo "$1" | sed 's/.* \([0-9]*\)x\([0-9]*\)/\1 * \2/') * 3))" |
-		od -An -v -tx1 -w3 | grep -c "$2")
-	echo "$n"
+	run grim -t ppm -g "$1" - 2>/dev/null | tail -c "$(($(echo "$1" | sed 's/.* \([0-9]*\)x\([0-9]*\)/\1 * \2/') * 3))" |
+		od -An -v -tx1 -w3 | grep -c "$2"
 }
 some() { [ "$(pixels "$1" "$2")" -gt "${3:-20}" ]; }
 none() { [ "$(pixels "$1" "$2")" -eq 0 ]; }

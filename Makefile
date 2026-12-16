@@ -55,7 +55,7 @@ install: ivory
 	install -Dm755 ivory-menu $(DESTDIR)$(PREFIX)/bin/ivory-menu
 	install -d $(DESTDIR)$(PREFIX)/share/applications
 	for a in $(ACTIONS); do \
-		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=ivory-menu %s\n' \
+		printf '[Desktop Entry]\nType=Application\nName=⏻ %s\nExec=ivory-menu %s\n' \
 			"$$(echo $$a | sed 's/^./\U&/')" $$a > $(DESTDIR)$(PREFIX)/share/applications/ivory-$$a.desktop; \
 	done
 

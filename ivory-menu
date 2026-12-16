@@ -4,7 +4,6 @@
 # MENUCOLS and MENULINES say how much fits; MENUANCHOR, MENUY and MENUOUTPUT
 # where it opens (the middle of the screen without them); MENUQUIT what the
 # power menu's quit runs (no quit without it).
-lock='waylock -fork-on-lock -init-color 0x000000 -input-color 0x7c3aed -fail-color 0xcc0000'
 cols=${MENUCOLS:-80}
 lines=${MENULINES:-20}
 what=$1
@@ -14,27 +13,31 @@ set -- -f monospace:size=11:weight=bold --minimal-lines -x 8 -y 8 -B 2 -r 0 \
 
 case $what in
 launcher)
-	# as many lines as fuzzel will have apps: those not hidden, the first of each id
-	n=$(IFS=:; for p in ${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
+	# as many lines as fuzzel will have apps, up to $lines: those not hidden, the first of each id
+	d=${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+	n=$(IFS=:; for p in $d; do
 		find -L "$p/applications" -name '*.desktop' -printf '%P\t%p\n' 2>/dev/null
-	done | awk -F'\t' '!s[$1]++ {
+	done | awk -F'\t' -v max="$lines" 'n >= max { exit } !s[$1]++ {
 		ok = 1; e = 0
 		while ((getline l < $2) > 0)
 			if (l ~ /^\[/) e = l == "[Desktop Entry]"
 			else if (e && l ~ /^(NoDisplay|Hidden) *= *true/) ok = 0
-			else if (e && sub(/^TryExec *= */, "", l) && system("command -v \"" l "\" >/dev/null")) ok = 0
+			else if (e && sub(/^TryExec *= */, "", l) && (l ~ /[^[:alnum:]._+\/-]/ ||
+				system("command -v " l " >/dev/null"))) ok = 0 # only a name or path reaches sh
 		close($2); n += ok
 	} END { print n + 0 }')
-	exec fuzzel -l $((n < lines ? n : lines)) "$@" ;;
+	exec fuzzel -l "$n" "$@" ;;
 clipboard)
-	w=$(cliphist list | wc -L)
+	l=$(cliphist list)
+	w=$(printf '%s\n' "$l" | wc -L)
 	w=$((w < 10 ? 10 : w < cols ? w + 1 : cols))
-	cliphist list | fuzzel --dmenu -l "$lines" -w "$w" -p 'clipboard ' "$@" | cliphist decode | wl-copy ;;
+	c=$(printf '%s\n' "$l" | fuzzel --dmenu -l "$lines" -w "$w" -p 'clipboard ' "$@") &&
+		[ -n "$c" ] && printf '%s\n' "$c" | cliphist decode | wl-copy ;;
 power)
 	c=$(printf 'lock\ncaffeine\n%blogout\nsuspend\nreboot\npoweroff\n' "${MENUQUIT:+quit\n}" |
 		fuzzel --dmenu -l $((${MENUQUIT:+1}+6)) -w 9 --hide-prompt "$@")
 	[ -n "$c" ] && exec "$0" "$c" ;;
-lock) exec $lock ;;
+lock) exec waylock -fork-on-lock -init-color 0x000000 -input-color 0x7c3aed -fail-color 0xcc0000 ;;
 caffeine) exec pkill -RTMIN -x ivory ;;
 quit) eval "$MENUQUIT" ;;
 logout) exec loginctl terminate-session "$XDG_SESSION_ID" ;;
