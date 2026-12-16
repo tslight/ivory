@@ -24,20 +24,21 @@ Top to bottom:
 
 * What it does
 
-- an app: left click focuses it, right opens another (pinned apps only); drag
-  it with the left button to move it along the bar. Rest the pointer on it and
-  moonchild shows a preview of its window beside it, unless it's the focused
-  one
-- a pinned app: click to launch it on this workspace, even if it's open on
-  another
+- an app: left click focuses it, right opens another (pinned apps only),
+  middle closes it; drag it with the left button to move it along the bar.
+  Rest the pointer on it and moonchild shows a preview of its window beside
+  it, unless it's the focused one
+- a pinned app: left or right click to launch it on this workspace, even if
+  it's open on another
 - another workspace: left click to go there; right click moves the focused
   window there and follows it, middle click only moves it
-- the current workspace, the clock or the battery: left click for the
-  launcher, right for the clipboard history, each opened beside the bar at the
-  pointer
+- the current workspace: left click for the launcher, right for the clipboard
+  history, each opened beside the bar at the pointer
+- the clock: left click mutes or unmutes the audio
+- the battery: left click turns caffeine on or off
 - empty bar: left click splits the screen side by side, right click one above
   the other; again to unsplit
-- middle click anywhere else closes the focused app, or on an app, that app
+- other clicks do nothing
 - scroll over the workspaces or between the apps to step through them:
   scrolling down goes down the bar, natural scrolling or not. Over an app,
   scrolling steps through that app's windows, on any workspace. Over the
@@ -57,7 +58,8 @@ Moving windows and splitting are moonchild's, which ivory asks for with
 signals (=wsfollow=, =wsmove=, =splitbeside= and =splitbelow= in =config.h=); on
 another compositor, point those at its own commands, e.g. =swaymsg=.
 
-Caffeine (no idle, no lock) is toggled with SIGRTMIN:
+Caffeine (no idle, no lock) is toggled by clicking the battery, or with
+SIGRTMIN:
 
 #+begin_src sh
   pkill -RTMIN -x ivory
