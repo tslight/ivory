@@ -1,0 +1,45 @@
+#!/bin/sh
+# ivory-menu launcher|clipboard|power: the fuzzel menus of ivory and moonchild.
+# MENUCOLS and MENULINES say how much fits; MENUANCHOR, MENUY and MENUOUTPUT
+# where it opens (the middle of the screen without them); MENUQUIT what the
+# power menu's quit runs (no quit without it).
+lock='waylock -fork-on-lock -init-color 0x000000 -input-color 0x7c3aed -fail-color 0xcc0000'
+cols=${MENUCOLS:-80}
+lines=${MENULINES:-20}
+what=$1
+set -- -f monospace:size=11:weight=bold --minimal-lines -x 8 -y 8 -B 2 -r 0 \
+	-b 000000ff -t bbbbbbff -s 7c3aedff -S ffffffff -C 7c3aedff -m ffffffff \
+	${MENUANCHOR:+-a "$MENUANCHOR"} ${MENUY:+--y-margin "$MENUY"} ${MENUOUTPUT:+-o "$MENUOUTPUT"}
+
+case $what in
+launcher)
+	# as many lines as fuzzel will have apps: those not hidden, the first of each id
+	n=$(IFS=:; for p in ${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
+		find -L "$p/applications" -name '*.desktop' -printf '%P\t%p\n' 2>/dev/null
+	done | awk -F'\t' '!s[$1]++ {
+		ok = 1; e = 0
+		while ((getline l < $2) > 0)
+			if (l ~ /^\[/) e = l == "[Desktop Entry]"
+			else if (e && l ~ /^(NoDisplay|Hidden) *= *true/) ok = 0
+			else if (e && sub(/^TryExec *= */, "", l) && system("command -v \"" l "\" >/dev/null")) ok = 0
+		close($2); n += ok
+	} END { print n + 0 }')
+	exec fuzzel -l $((n < lines ? n : lines)) "$@" ;;
+clipboard)
+	w=$(cliphist list | wc -L)
+	w=$((w < 10 ? 10 : w < cols ? w + 1 : cols))
+	cliphist list | fuzzel --dmenu -l "$lines" -w "$w" -p 'clipboard ' "$@" | cliphist decode | wl-copy ;;
+power)
+	c=$(printf 'lock\ncaffeine\n%blogout\nsuspend\nreboot\npoweroff\n' "${MENUQUIT:+quit\n}" |
+		fuzzel --dmenu -l $((${MENUQUIT:+1}+6)) -w 9 --hide-prompt "$@")
+	case $c in
+	lock) exec $lock ;;
+	caffeine) pkill -RTMIN -x ivory ;;
+	quit) eval "$MENUQUIT" ;;
+	logout) loginctl terminate-session "$XDG_SESSION_ID" ;;
+	suspend|reboot|poweroff) systemctl "$c" ;;
+	esac ;;
+*)
+	echo "usage: ivory-menu launcher|clipboard|power" >&2
+	exit 1 ;;
+esac

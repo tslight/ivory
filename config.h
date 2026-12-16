@@ -18,32 +18,11 @@ static const BatColor batcolors[]  = {
 };
 static const double scrollstep     = 90; /* scroll distance per step; a wheel notch is one */
 
-#define LOCKCMD "waylock -fork-on-lock -init-color 0x000000 -input-color 0x7c3aed -fail-color 0xcc0000"
-/* menus open beside the bar at the pointer: MENUANCHOR, MENUY and MENUOUTPUT say where,
- * MENUCOLS and MENULINES how much fits there */
-#define MENUARGS "-f monospace:size=11:weight=bold --minimal-lines -x 8 -y 8 -B 2 -r 0 " \
-	"-b 000000ff -t bbbbbbff -s 7c3aedff -S ffffffff -C 7c3aedff -m ffffffff " \
-	"-a $MENUANCHOR --y-margin $MENUY ${MENUOUTPUT:+-o $MENUOUTPUT} --hide-prompt"
+/* menus open beside the bar at the pointer: ivory-menu reads where, and how much fits */
 static const int menucell[] = { 9, 20 }; /* the font's character width, row height in fuzzel */
-/* left click on the current workspace, clock or battery; as many lines as fuzzel will
- * have apps: those not hidden from desktop files, the first of each id */
-static const char *menucmd[] = { "/bin/sh", "-c",
-	"n=$(IFS=:; for p in ${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do "
-	"find -L \"$p/applications\" -name '*.desktop' -printf '%P\\t%p\\n' 2>/dev/null; done | awk -F'\\t' "
-	"'!s[$1]++ { ok = 1; e = 0; while ((getline l < $2) > 0) if (l ~ /^\\[/) e = l == \"[Desktop Entry]\"; "
-	"else if (e && l ~ /^(NoDisplay|Hidden) *= *true/) ok = 0; else if (e && sub(/^TryExec *= */, \"\", l) "
-	"&& system(\"command -v \\\"\" l \"\\\" >/dev/null\")) ok = 0; close($2); n += ok } END { print n + 0 }'); "
-	"fuzzel -l $((n < MENULINES ? n : MENULINES)) " MENUARGS, NULL };
-/* right click */
-static const char *clipcmd[] = { "/bin/sh", "-c",
-	"w=$(cliphist list | wc -L); w=$((w < 10 ? 10 : w < $MENUCOLS ? w + 1 : $MENUCOLS)); "
-	"cliphist list | fuzzel --dmenu -l $MENULINES -w $w " MENUARGS " | cliphist decode | wl-copy", NULL };
-/* middle click; SIGRTMIN toggles caffeine */
-static const char *powermenu[] = { "/bin/sh", "-c",
-	"c=$(printf 'lock\\ncaffeine\\nlogout\\nsuspend\\nreboot\\npoweroff' | fuzzel --dmenu -l 6 -w 9 "
-	MENUARGS "); case $c in lock) " LOCKCMD ";; caffeine) pkill -RTMIN -x ivory;; "
-	"logout) loginctl terminate-session \"$XDG_SESSION_ID\";; "
-	"suspend|reboot|poweroff) systemctl $c;; esac", NULL };
+static const char *menucmd[]   = { "ivory-menu", "launcher", NULL };  /* left click on the current */
+static const char *clipcmd[]   = { "ivory-menu", "clipboard", NULL }; /* workspace, clock or battery; right */
+static const char *powermenu[] = { "ivory-menu", "power", NULL };     /* middle; SIGRTMIN toggles caffeine */
 /* scrolling up, down on the battery, the clock */
 static const char *brightup[]   = { "brightnessctl", "-q", "set", "5%+", NULL };
 static const char *brightdown[] = { "brightnessctl", "-q", "set", "5%-", NULL };

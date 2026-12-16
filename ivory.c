@@ -150,6 +150,7 @@ static int axisstop;
 static int caffeine;          /* idle inhibited */
 static char bat[16];
 static const BatColor *batcol; /* NULL: statusfg on barbg */
+static int batdue, shown;      /* a battery read is due; a bar has been drawn */
 static Icon icons[ICONCACHE];  /* by app_id and pixel size, the oldest replaced */
 static int iconnext;
 static char *datadirs[16];     /* XDG_DATA_HOME, then XDG_DATA_DIRS */
@@ -594,8 +595,6 @@ tick(void)
 	struct timespec now;
 	static int mins;
 	uint64_t n;
-	FILE *f;
-	int pct, ac, i;
 
 	while (read(clockfd, &n, sizeof(n)) > 0)
 		;
@@ -603,8 +602,20 @@ tick(void)
 	next.it_value.tv_sec = now.tv_sec / 60 * 60 + 60;
 	timerfd_settime(clockfd, TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &next, NULL);
 	dirty = 1;
-	if (mins++ % batmins) /* the battery's first read stalls, e.g. 30 ms */
-		return;
+	batdue |= !(mins++ % batmins);
+}
+
+/* after a frame: reading the battery stalls, e.g. 37 ms */
+static void
+batread(void)
+{
+	char was[sizeof(bat)];
+	const BatColor *wascol = batcol;
+	FILE *f;
+	int pct, ac, i;
+
+	batdue = 0;
+	memcpy(was, bat, sizeof(bat));
 	pct = batpct();
 	ac = !(f = batopen("status")) || fgetc(f) != 'D'; /* only Discharging starts with D */
 	if (f)
@@ -616,6 +627,7 @@ tick(void)
 	for (batcol = NULL, i = LENGTH(batcolors); pct >= 0 && i-- > 0; )
 		if (pct < batcolors[i].below)
 			batcol = &batcolors[i];
+	dirty |= strcmp(was, bat) || wascol != batcol;
 }
 
 /* FNV-1a */
@@ -825,6 +837,7 @@ drawbar(Bar *b)
 	wl_surface_attach(b->s, buf, 0, 0);
 	wl_surface_damage_buffer(b->s, 0, 0, bw, bh);
 	wl_surface_commit(b->s);
+	shown = 1;
 }
 
 static void
@@ -1710,6 +1723,8 @@ main(int argc, char *argv[])
 	fds[2] = (struct pollfd){ .fd = hoverfd, .events = POLLIN };
 	fds[3] = (struct pollfd){ .fd = sigfd, .events = POLLIN };
 	while (run) {
+		if (batdue && shown)
+			batread();
 		if (dirty)
 			drawall();
 		while (wl_display_prepare_read(dpy))
@@ -1719,7 +1734,7 @@ main(int argc, char *argv[])
 			wl_display_cancel_read(dpy);
 			break;
 		}
-		if (poll(fds, LENGTH(fds), -1) < 0) {
+		if (poll(fds, LENGTH(fds), batdue && shown ? 0 : -1) < 0) {
 			wl_display_cancel_read(dpy);
 			continue;
 		}

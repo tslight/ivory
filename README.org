@@ -42,6 +42,22 @@ Caffeine (no idle, no lock) is toggled with SIGRTMIN:
   pkill -RTMIN -x ivory
 #+end_src
 
+* Menus
+
+The menus are fuzzel, run by =ivory-menu=, a small script installed beside
+ivory. Moonchild's keybindings use the same script, so the two look alike:
+
+#+begin_src sh
+  ivory-menu launcher    # the apps fuzzel finds, as many lines as there are
+  ivory-menu clipboard   # cliphist's history, as wide as its longest entry
+  ivory-menu power       # lock, caffeine, logout, suspend, reboot, poweroff
+#+end_src
+
+Run from a keybinding, a menu opens in the middle of the screen. ivory opens it
+beside the bar, at the pointer, by setting =MENUANCHOR=, =MENUY= and
+=MENUOUTPUT=; =MENUCOLS= and =MENULINES= say how much fits. Setting =MENUQUIT=
+adds a quit entry to the power menu that runs it.
+
 * Requirements
 
 A compositor with wlr-layer-shell. Taskbar and workspaces need
@@ -67,4 +83,16 @@ Then start it from your compositor (Moonchild does so itself), e.g. sway:
   exec ivory
 #+end_src
 
-Configure by editing =config.h= and rebuilding.
+Configure by editing =config.h= and rebuilding; the menus' looks and entries
+are in =ivory-menu=.
+
+* Testing
+
+#+begin_src sh
+  make test
+#+end_src
+
+builds ivory with the address and undefined behaviour sanitizers and runs it
+on a headless sway (which needs sway and grim), driving it with a virtual
+pointer and checking what it draws. Nothing touches your session. CI runs the
+same tests before anything is published.

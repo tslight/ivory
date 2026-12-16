@@ -51,8 +51,9 @@ test:
 
 install: ivory
 	install -Dm755 ivory $(DESTDIR)$(PREFIX)/bin/ivory
+	install -Dm755 ivory-menu $(DESTDIR)$(PREFIX)/bin/ivory-menu
 
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/ivory
+	rm -f $(DESTDIR)$(PREFIX)/bin/ivory $(DESTDIR)$(PREFIX)/bin/ivory-menu
 
 .PHONY: all clean test install uninstall
