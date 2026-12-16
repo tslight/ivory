@@ -71,7 +71,7 @@ service that wasn't running, it went without.
 
 | Bar | Startup (ms) | Threads | PSS (RSS), MB | Mapped files (MB) | Idle CPU % | Idle wakeups/s | Churn CPU % | Churn wakeups/s | sway's churn CPU % |
 |-
-| ivory | 60 | 1 | 2.4 (9.9) | 27 (13) | 0.001 | 0.03 | 0.07 | 5.1 | 0.52 |
+| ivory | 25 | 1 | 2.4 (10.0) | 27 (13) | 0.001 | 0.03 | 0.07 | 5.1 | 0.49 |
 | dwlb | 25 | 6 | 4.7 (26.5) | 46 (18) | 0.003 | 0.13 | 0.00 | 0.0 | 0.42 |
 | yambar | 25 | 6 | 4.5 (14.3) | 65 (28) | 0.003 | 0.97 | 0.11 | 15.6 | 0.58 |
 | swaybar | - | 4 | 5.3 (22.5) | 71 (31) | 0.002 | 0.12 | 0.10 | 6.8 | 0.53 |
@@ -110,11 +110,10 @@ count with it. Read it as about zero.
    everything else, most likely because they redraw larger, animated
    surfaces.
 
-4. *Startup is 60 ms.* That's slower than dwlb and yambar (25 ms), which draw
-   text only; most of ivory's extra time is probably finding and decoding an
-   icon for every app. It's
-   faster than every other bar that shows icons: waybar 104 ms, quickshell
-   139 ms, ironbar 184 ms, and up to 4 seconds for dms.
+4. *Startup is 25 ms,* level with dwlb and yambar, which draw text only, and
+   four times faster than the next bar with icons: waybar 104 ms, quickshell
+   139 ms, ironbar 184 ms, and up to 4 seconds for dms. It was 60 ms until the
+   profiling below found the battery read holding up the first frame.
 
 5. *What it loads is what it uses.* ivory maps 27 files, 13 MB of them, almost
    all shared libraries for Wayland, fonts and PNG. The GTK bars map 100 to 175
@@ -128,7 +127,7 @@ libraries each one needs (GTK, Qt and so on).
 
 | Bar        | Language     | Version         | SLOC   | Installed    |
 |------------+--------------+-----------------+--------+--------------|
-| ivory      | C            | this tree       | 1,591  | 84 KB        |
+| ivory      | C, sh        | this tree       | 1,625  | 85 KB        |
 | dwlb       | C            | 48dbe00         | 1,739  | 146 KB       |
 | yambar     | C            | 1.11.0          | 17,535 | 368 KB       |
 | swaybar    | C            | sway 1.12       | -      | 115 KB       |
@@ -140,25 +139,45 @@ libraries each one needs (GTK, Qt and so on).
 | noctalia   | C++          | 5.7.0           | -      | 38 MB        |
 | dms        | QML, Go      | dux-shell 2.1.2 | -      | 83 MB, plus quickshell |
 
+* Profiling
+
+ivory was profiled with timestamps compiled into a copy of it, strace, perf
+and valgrind's massif, on a headless sway.
+
+- *Startup.* Before the fix, 37 of the 50 ms from main() to the first frame
+  went on reading the battery: on this laptop the first read of any file under
+  /sys/class/power_supply/BAT0 takes 33 to 37 ms while the kernel asks the
+  embedded controller, and ivory did that before drawing. Now the first frame
+  goes out at 12 ms and the battery follows in a second frame once it has been
+  read; the 5-minutely reads come after the clock's frame the same way.
+- *The 8 ms left is fontconfig.* fcft_init spends it parsing fontconfig's 45 or
+  so XML files in /etc/fonts/conf.d: 41% of it in expat, 26% in fontconfig,
+  most of the rest in malloc and string handling. fcft itself is 0.01%. Every
+  bar that uses fontconfig pays this.
+- *Icons are cheap.* Looking one up tries the hicolor sizes in two folders,
+  about a dozen failed stats at 7 µs each, and drawing the whole bar, icons
+  included, takes about 3 ms. Taking out the pinned apps saved 120 KB and no
+  time at all, so they stayed.
+- *Memory.* Half of ivory's 2.4 MB is heap, and over half of that is
+  fontconfig's parsed config and font list, which fcft needs for fallback
+  glyphs. The rest is small slices of shared libraries. ivory's own
+  allocations are too small for massif to list.
+
 * Suggestions
 
 1. *Keep it to one thread and no polling.* That's where the idle numbers come
    from. Every bar that wakes often in the table does so because of a timer or
    a script it runs.
 
-2. *Startup could drop toward dwlb's 25 ms* by loading the icons after the
-   first frame instead of before it. It's a one-off cost, so it's only worth
-   doing if it stays a few lines.
-
-3. *Benchmark ivory on moonchild too.* This run used sway so that every bar
-   could be measured the same way; moonchild's own benchmark has no bar
-   running, so the pair has never been measured together.
+2. *Nothing else to take.* What's left at startup and in memory is fontconfig,
+   and the only way past that is a minimal fontconfig setup of your own, which
+   would change which fonts fill in missing glyphs.
 
 * Everything
 
 | Bar | Language | Version | SLOC | Installed | Threads | Startup ms | PSS MB | RSS MB | Mapped files | Mapped MB | Idle CPU % | Idle wakeups/s | Churn CPU % | Churn wakeups/s | sway idle CPU % | sway churn CPU % |
 |-
-| ivory | C | this tree | 1,591 | 84 KB | 1 | 60 | 2.4 | 9.9 | 27 | 13 | 0.001 | 0.03 | 0.07 | 5.1 | 0.001 | 0.52 |
+| ivory | C | this tree | 1,625 | 85 KB | 1 | 25 | 2.4 | 10.0 | 27 | 13 | 0.001 | 0.03 | 0.07 | 5.1 | 0.001 | 0.49 |
 | dwlb | C | 48dbe00 | 1,739 | 146 KB | 6 | 25 | 4.7 | 26.5 | 46 | 18 | 0.003 | 0.13 | 0.00 | 0.0 | 0.001 | 0.42 |
 | yambar | C | 1.11.0 | 17,535 | 368 KB | 6 | 25 | 4.5 | 14.3 | 65 | 28 | 0.003 | 0.97 | 0.11 | 15.6 | 0.002 | 0.58 |
 | swaybar | C | sway 1.12 | - | 115 KB | 4 | - | 5.3 | 22.5 | 71 | 31 | 0.002 | 0.12 | 0.10 | 6.8 | 0.001 | 0.53 |
