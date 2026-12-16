@@ -925,7 +925,8 @@ caffeinate(void)
 static void
 menuat(Bar *b, const char *const *cmd)
 {
-	int below = py > b->h / 2, y = below ? b->h - (int)py : (int)py;
+	static const char *vars[] = { "MENUCOLS", "MENULINES", "MENUY", "MENUANCHOR", "MENUOUTPUT" };
+	int below = py > b->h / 2, y = below ? b->h - (int)py : (int)py, i;
 	char v[16];
 
 	snprintf(v, sizeof(v), "%d", MAX(1, (b->ow ? b->ow - barwidth : 720) / menucell[0] - 4));
@@ -937,11 +938,8 @@ menuat(Bar *b, const char *const *cmd)
 	setenv("MENUANCHOR", below ? "bottom-left" : "top-left", 1);
 	setenv("MENUOUTPUT", b->outname ? b->outname : "", 1);
 	launch(cmd);
-	unsetenv("MENUCOLS");
-	unsetenv("MENULINES");
-	unsetenv("MENUY");
-	unsetenv("MENUANCHOR");
-	unsetenv("MENUOUTPUT");
+	for (i = 0; i < (int)LENGTH(vars); i++)
+		unsetenv(vars[i]);
 }
 
 /* an open app: left focuses it, right opens another; a pinned app: launch it; another
