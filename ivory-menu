@@ -1,5 +1,6 @@
 #!/bin/sh
-# ivory-menu launcher|clipboard|power: the fuzzel menus of ivory and moonchild.
+# ivory-menu launcher|clipboard|power|ACTION: the fuzzel menus of ivory and
+# moonchild, or one of the power menu's actions, which the launcher lists too.
 # MENUCOLS and MENULINES say how much fits; MENUANCHOR, MENUY and MENUOUTPUT
 # where it opens (the middle of the screen without them); MENUQUIT what the
 # power menu's quit runs (no quit without it).
@@ -32,14 +33,13 @@ clipboard)
 power)
 	c=$(printf 'lock\ncaffeine\n%blogout\nsuspend\nreboot\npoweroff\n' "${MENUQUIT:+quit\n}" |
 		fuzzel --dmenu -l $((${MENUQUIT:+1}+6)) -w 9 --hide-prompt "$@")
-	case $c in
-	lock) exec $lock ;;
-	caffeine) pkill -RTMIN -x ivory ;;
-	quit) eval "$MENUQUIT" ;;
-	logout) loginctl terminate-session "$XDG_SESSION_ID" ;;
-	suspend|reboot|poweroff) systemctl "$c" ;;
-	esac ;;
+	[ -n "$c" ] && exec "$0" "$c" ;;
+lock) exec $lock ;;
+caffeine) exec pkill -RTMIN -x ivory ;;
+quit) eval "$MENUQUIT" ;;
+logout) exec loginctl terminate-session "$XDG_SESSION_ID" ;;
+suspend|reboot|poweroff) exec systemctl "$what" ;;
 *)
-	echo "usage: ivory-menu launcher|clipboard|power" >&2
+	echo "usage: ivory-menu launcher|clipboard|power|lock|caffeine|quit|logout|suspend|reboot|poweroff" >&2
 	exit 1 ;;
 esac

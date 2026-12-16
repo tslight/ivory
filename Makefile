@@ -1,6 +1,7 @@
 # fcft is linked directly: its .pc pulls in tllist, a header-only build dep.
 VERSION = 0.1
 PREFIX  = /usr/local
+ACTIONS = lock caffeine logout suspend reboot poweroff
 PKG_CONFIG = pkg-config
 PKGS    = wayland-client pixman-1 libpng
 WP      := $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-protocols)
@@ -52,8 +53,14 @@ test:
 install: ivory
 	install -Dm755 ivory $(DESTDIR)$(PREFIX)/bin/ivory
 	install -Dm755 ivory-menu $(DESTDIR)$(PREFIX)/bin/ivory-menu
+	install -d $(DESTDIR)$(PREFIX)/share/applications
+	for a in $(ACTIONS); do \
+		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=ivory-menu %s\n' \
+			"$$(echo $$a | sed 's/^./\U&/')" $$a > $(DESTDIR)$(PREFIX)/share/applications/ivory-$$a.desktop; \
+	done
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/ivory $(DESTDIR)$(PREFIX)/bin/ivory-menu
+	for a in $(ACTIONS); do rm -f $(DESTDIR)$(PREFIX)/share/applications/ivory-$$a.desktop; done
 
 .PHONY: all clean test install uninstall

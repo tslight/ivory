@@ -24,17 +24,24 @@ Top to bottom:
 
 * What it does
 
-- an app: left click focuses it, middle closes it, right opens another
-  (pinned apps only); resting the pointer on it focuses it too
+- an app: left click focuses it, right opens another (pinned apps only);
+  resting the pointer on it focuses it too
 - a pinned app: click or rest on it to focus it, or launch it if it isn't open
-- another workspace: click to go there; scroll over the workspaces to step
-  through them
+- another workspace: left click to go there; right click moves the focused
+  window there and follows it, middle click only moves it
 - the current workspace, the clock or the battery: left click for the
-  launcher, right for the clipboard history, middle for the power menu, each
-  opened beside the bar at the pointer
-- scroll over the apps to step through them, over the battery for brightness,
-  over the clock for volume
-- middle click on empty bar closes the focused app
+  launcher, right for the clipboard history, each opened beside the bar at the
+  pointer
+- empty bar: left click splits the screen side by side, right click one above
+  the other; again to unsplit
+- middle click anywhere else closes the focused app, or on an app, that app
+- scroll over the workspaces or apps to step through them: scrolling down goes
+  down the bar, natural scrolling or not; over the battery for brightness, over
+  the clock for volume. A new scroll steps at once.
+
+Moving windows and splitting are moonchild's, which ivory asks for with
+signals (=wsfollow=, =wsmove=, =splitbeside= and =splitbelow= in =config.h=); on
+another compositor, point those at its own commands, e.g. =swaymsg=.
 
 Caffeine (no idle, no lock) is toggled with SIGRTMIN:
 
@@ -51,7 +58,12 @@ ivory. Moonchild's keybindings use the same script, so the two look alike:
   ivory-menu launcher    # the apps fuzzel finds, as many lines as there are
   ivory-menu clipboard   # cliphist's history, as wide as its longest entry
   ivory-menu power       # lock, caffeine, logout, suspend, reboot, poweroff
+  ivory-menu suspend     # or any of those directly
 #+end_src
+
+=make install= also adds each power action to the launcher, as Lock, Caffeine,
+Logout, Suspend, Reboot and Poweroff, so the launcher is the only menu a click
+on the bar needs.
 
 Run from a keybinding, a menu opens in the middle of the screen. ivory opens it
 beside the bar, at the pointer, by setting =MENUANCHOR=, =MENUY= and

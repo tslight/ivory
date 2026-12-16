@@ -94,8 +94,14 @@ check "sway is up" soon msg -q -t get_version
 [ $fail -eq 0 ] || { echo "# sway's log:"; tail -n 40 "$t/sway.log" | sed 's/^/# /'; exit 1; }
 check "with nothing reserved" zone 0
 
-xrun ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1 \
-	"$t/build/ivory" > "$t/log" 2>&1 &
+# menus only say which was asked for
+mkdir -p "$t/bin"
+# shellcheck disable=SC2016 # $1 is the stub's
+printf '#!/bin/sh\necho "$1" >> "%s/menus"\n' "$t" > "$t/bin/ivory-menu"
+printf '#!/bin/sh\necho "$*" >> "%s/signals"\n' "$t" > "$t/bin/pkill"
+chmod +x "$t/bin/ivory-menu" "$t/bin/pkill"
+(PATH="$t/bin:$PATH"; xrun ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1 \
+	"$t/build/ivory" > "$t/log" 2>&1) &
 iv=$!
 pids="$pids $iv"
 check "ivory takes its 48 px" soon zone 48
@@ -121,6 +127,21 @@ check "scrolling over the bar steps the apps" soon has "top $next active shown"
 c click 24 150 274
 check "a middle click on the bar closes the current app" soon grep -qx closed "$t/$next"
 check "and the client goes" soon dead "$pid"
+c click 24 150 272
+c click 24 150 273
+check "left and right clicks on empty space toggle the splits" \
+	soon grep -qz -- '-RTMIN+21 -x moonchild.-RTMIN+22 -x moonchild' "$t/signals"
+c click 24 700 272
+c click 24 700 273
+check "and on the clock open the launcher and the clipboard" soon grep -qz 'launcher.clipboard' "$t/menus"
+c click 24 35 273
+c click 24 35 274
+check "right and middle clicks on another workspace ask to move the window there, following it or not" \
+	soon grep -qz -- '-RTMIN+2 -x moonchild.-RTMIN+12 -x moonchild' "$t/signals"
+c click 24 35 272
+soon has "ws 2 active"
+c click 24 680 274
+check "and one on the clock closes its app" soon grep -qx closed "$t/c"
 
 check "the clock isn't highlighted" none "0,640 48x80" "$purple"
 kill -RTMIN "$iv"

@@ -16,13 +16,19 @@ static const BatColor batcolors[]  = {
 	{ 25, 0xffffffff, 0x8b0000ff },
 	{ 51, 0xffff00ff, 0x000000ff },
 };
-static const double scrollstep     = 90; /* scroll distance per step; a wheel notch is one */
+static const double scrollstep     = 60; /* scroll distance per step; a wheel notch is one */
 
 /* menus open beside the bar at the pointer: ivory-menu reads where, and how much fits */
 static const int menucell[] = { 9, 20 }; /* the font's character width, row height in fuzzel */
-static const char *menucmd[]   = { "ivory-menu", "launcher", NULL };  /* left click on the current */
-static const char *clipcmd[]   = { "ivory-menu", "clipboard", NULL }; /* workspace, clock or battery; right */
-static const char *powermenu[] = { "ivory-menu", "power", NULL };     /* middle; SIGRTMIN toggles caffeine */
+static const char *menucmd[] = { "ivory-menu", "launcher", NULL };  /* left click on the current */
+static const char *clipcmd[] = { "ivory-menu", "clipboard", NULL }; /* workspace, clock or battery; right */
+/* left, right click on empty bar: moonchild's split beside, below */
+static const char *splitbeside[] = { "pkill", "-RTMIN+21", "-x", "moonchild", NULL };
+static const char *splitbelow[]  = { "pkill", "-RTMIN+22", "-x", "moonchild", NULL };
+/* right click on another workspace moves the focused window there and follows it, middle only
+ * moves it; $WS is the workspace's place on the bar, from 1 (sway: swaymsg move to workspace) */
+static const char *wsfollow[] = { "/bin/sh", "-c", "pkill -RTMIN+$WS -x moonchild", NULL };
+static const char *wsmove[]   = { "/bin/sh", "-c", "pkill -RTMIN+$((WS + 10)) -x moonchild", NULL };
 /* scrolling up, down on the battery, the clock */
 static const char *brightup[]   = { "brightnessctl", "-q", "set", "5%+", NULL };
 static const char *brightdown[] = { "brightnessctl", "-q", "set", "5%-", NULL };

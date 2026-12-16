@@ -142,10 +142,10 @@ static double px, py;         /* where on it */
 static const void *hovered;   /* the app last acted on, until the pointer leaves it */
 static int hoverfd, clockfd, sigfd;
 static double barscroll;      /* vertical scroll since the last step */
-static int scrollpicked;      /* scroll target chosen since the pointer last moved */
-static int scrollwhat;        /* 0 apps, 1 workspaces, 2 brightness, 3 volume */
+static int scrollwhat = -1;   /* 0 apps, 1 workspaces, 2 brightness, 3 volume; -1 till a scroll starts */
 static double axisv;          /* this frame's vertical scroll */
 static int axis120, axisinv;  /* its wheel 120ths, and whether natural scrolling flipped it */
+static int axisfinger;        /* from a touchpad, not a wheel or trackpoint */
 static int axisstop;
 static int caffeine;          /* idle inhibited */
 static char bat[16];
@@ -953,18 +953,29 @@ barclick(Bar *b, uint32_t button)
 {
 	Hit *h = hitat(b, 0);
 	const void *was = hovered;
+	Ws *ws[MAXWS];
 	Task *t;
 	size_t i;
+	char v[16];
 
 	if (h) /* hover must not act on it again */
 		hovered = hitkey(h);
-	if (!h) {
-		if (button == BTN_MIDDLE)
-			wl_list_for_each(t, &tasks, link)
-				if (!t->parent && hasout(&t->outs, b->out) && current(t))
-					zwlr_foreign_toplevel_handle_v1_close(t->h);
-	} else if (h->kind == HitTask && button == BTN_MIDDLE) {
-		zwlr_foreign_toplevel_handle_v1_close(h->t->h);
+	if (h && h->kind == HitWs && !h->w->active && button == BTN_LEFT) {
+		ext_workspace_handle_v1_activate(h->w->h);
+		ext_workspace_manager_v1_commit(wsmgr);
+	} else if (h && h->kind == HitWs && !h->w->active) {
+		for (i = 0, barws(b, ws); ws[i] != h->w; i++)
+			;
+		snprintf(v, sizeof(v), "%zu", i + 1);
+		setenv("WS", v, 1);
+		spawn(button == BTN_RIGHT ? wsfollow : wsmove);
+	} else if (button == BTN_MIDDLE) { /* closes the app clicked, else the current one */
+		wl_list_for_each(t, &tasks, link)
+			if (h && h->kind == HitTask ? t == h->t
+					: !t->parent && hasout(&t->outs, b->out) && current(t))
+				zwlr_foreign_toplevel_handle_v1_close(t->h);
+	} else if (!h) {
+		spawn(button == BTN_LEFT ? splitbeside : splitbelow);
 	} else if (h->kind == HitTask && button == BTN_RIGHT) {
 		for (i = 0; i < LENGTH(pinned) && (!h->t->appid || strcmp(h->t->appid, pinned[i][0])); i++)
 			;
@@ -977,13 +988,8 @@ barclick(Bar *b, uint32_t button)
 	} else if (h->kind == HitPin) {
 		if (was != h->pin) /* else hovering did already */
 			pinact(h->pin);
-	} else if (h->kind == HitWs && !h->w->active) {
-		if (button == BTN_LEFT) {
-			ext_workspace_handle_v1_activate(h->w->h);
-			ext_workspace_manager_v1_commit(wsmgr);
-		}
 	} else {
-		menuat(b, button == BTN_LEFT ? menucmd : button == BTN_RIGHT ? clipcmd : powermenu);
+		menuat(b, button == BTN_LEFT ? menucmd : clipcmd);
 	}
 }
 
@@ -1006,30 +1012,29 @@ hover(void)
 
 /* scrolling steps the apps, the workspaces, brightness (battery) or volume (clock) */
 static void
-barscrolled(Bar *b, double d, int inverted)
+barscrolled(Bar *b, double d)
 {
 	Hit *h, apps[LENGTH(b->hits)];
 	Ws *ws[MAXWS];
 	int n, m, i, step;
 
-	if (!scrollpicked) {
-		scrollpicked = 1;
-		h = hitat(b, 0);
-		scrollwhat = !h || h->kind == HitTask || h->kind == HitPin ? 0
+	if (scrollwhat < 0) { /* a new scroll steps at once */
+		scrollwhat = !(h = hitat(b, 0)) || h->kind == HitTask || h->kind == HitPin ? 0
 			: h->kind == HitWs ? 1 : h->kind == HitBat ? 2 : 3;
-	}
-	if (fabs(barscroll += d) < scrollstep)
+		barscroll = copysign(scrollstep, d);
+	} else if (fabs(barscroll += d) < scrollstep) {
 		return;
+	}
 	step = barscroll > 0 ? +1 : -1;
 	barscroll = 0;
-	if (scrollwhat > 1) { /* the way the fingers or wheel went, natural or not */
-		spawn(scrollcmds[scrollwhat - 2][inverted ? step < 0 : step > 0]);
-	} else if (scrollwhat == 1 && wsmgr && (n = barws(b, ws))) {
+	if (scrollwhat > 1)
+		spawn(scrollcmds[scrollwhat - 2][step > 0]);
+	else if (scrollwhat == 1 && wsmgr && (n = barws(b, ws))) {
 		for (i = 0; i < n && !ws[i]->active; i++)
 			;
 		ext_workspace_handle_v1_activate(ws[((i < n ? i : 0) + step + n) % n]->h);
 		ext_workspace_manager_v1_commit(wsmgr);
-	} else if (scrollwhat == 0) {
+	} else if (!scrollwhat) {
 		m = barapps(b, apps, LENGTH(apps));
 		for (i = n = 0; i < m; i++)
 			if (apps[i].t)
@@ -1049,7 +1054,7 @@ pointerenter(void *data, struct wl_pointer *p, uint32_t serial, struct wl_surfac
 	pbar = s ? wl_surface_get_user_data(s) : NULL;
 	px = wl_fixed_to_double(x);
 	py = wl_fixed_to_double(y);
-	scrollpicked = 0;
+	scrollwhat = -1;
 	if (shapedev)
 		wp_cursor_shape_device_v1_set_shape(shapedev, serial,
 			WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
@@ -1070,7 +1075,7 @@ pointermotion(void *data, struct wl_pointer *p, uint32_t time, wl_fixed_t x, wl_
 
 	px = wl_fixed_to_double(x);
 	py = wl_fixed_to_double(y);
-	scrollpicked = 0;
+	scrollwhat = -1;
 	if (!pbar)
 		return;
 	if (!(h = hitat(pbar, 1)))
@@ -1099,9 +1104,9 @@ static void
 pointerframe(void *data, struct wl_pointer *p)
 {
 	if (axisstop)
-		barscroll = 0;
+		scrollwhat = -1;
 	if (pbar && (axis120 || axisv))
-		barscrolled(pbar, axis120 ? axis120 * scrollstep / 120 : axisv, axisinv);
+		barscrolled(pbar, (axisfinger && !axisinv ? -1 : 1) * (axis120 ? axis120 * scrollstep / 120 : axisv));
 	axisv = 0;
 	axis120 = axisinv = axisstop = 0;
 }
@@ -1109,6 +1114,7 @@ pointerframe(void *data, struct wl_pointer *p)
 static void
 pointersource(void *data, struct wl_pointer *p, uint32_t source)
 {
+	axisfinger = source == WL_POINTER_AXIS_SOURCE_FINGER;
 }
 
 static void
