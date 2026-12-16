@@ -964,17 +964,16 @@ menuat(Bar *b, const char *const *cmd)
 		unsetenv(vars[i]);
 }
 
-/* an open app: left focuses it (dragging it moves it), right opens another; a pinned
- * app: left launches it here; another workspace: left goes there, right moves the window
- * there and follows, middle only moves it; the current one, the clock or battery: left
- * the launcher, right the clipboard; empty bar: the splits; middle elsewhere closes the
- * app clicked, else the current one */
+/* an open app: left focuses it (dragging it moves it), right opens another, middle
+ * closes it; a pinned app: left launches it here; another workspace: left goes there,
+ * right moves the window there and follows, middle only moves it; the current one: left
+ * the launcher, right the clipboard; the clock: left mutes; the battery: left toggles
+ * caffeine; empty bar: left, right split; middle anywhere else does nothing */
 static void
 barclick(Bar *b, uint32_t button)
 {
 	Hit *h = hitat(b, 0);
 	Ws *ws[MAXWS];
-	Task *t;
 	size_t i;
 	char v[16];
 
@@ -991,10 +990,8 @@ barclick(Bar *b, uint32_t button)
 		spawn(button == BTN_RIGHT ? wsfollow : wsmove);
 		unsetenv("WS");
 	} else if (button == BTN_MIDDLE) {
-		wl_list_for_each(t, &tasks, link)
-			if (h && h->kind == HitTask ? t == h->t
-					: !t->parent && hasout(&t->outs, b->out) && current(t))
-				zwlr_foreign_toplevel_handle_v1_close(t->h);
+		if (h && h->kind == HitTask)
+			zwlr_foreign_toplevel_handle_v1_close(h->t->h);
 	} else if (!h) {
 		spawn(button == BTN_LEFT ? splitbeside : splitbelow);
 	} else if (h->kind == HitTask && button == BTN_RIGHT) {
@@ -1010,8 +1007,13 @@ barclick(Bar *b, uint32_t button)
 		drag = 1;
 	} else if (h->kind == HitPin) {
 		launch(h->pin + 1);
-	} else {
+	} else if (h->kind == HitWs) {
 		menuat(b, button == BTN_LEFT ? menucmd : clipcmd);
+	} else if (button == BTN_LEFT) {
+		if (h->kind == HitClock)
+			spawn(mutecmd);
+		else
+			caffeinate();
 	}
 }
 

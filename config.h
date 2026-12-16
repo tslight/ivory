@@ -21,7 +21,8 @@ static const double scrollstep     = 60; /* scroll distance per step; a wheel no
 /* menus open beside the bar at the pointer: ivory-menu reads where, and how much fits */
 static const int menucell[] = { 9, 20 }; /* the font's character width, row height in fuzzel */
 static const char *menucmd[] = { "ivory-menu", "launcher", NULL };  /* left click on the current */
-static const char *clipcmd[] = { "ivory-menu", "clipboard", NULL }; /* workspace, clock or battery; right */
+static const char *clipcmd[] = { "ivory-menu", "clipboard", NULL }; /* workspace; right */
+static const char *mutecmd[] = { "wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle", NULL }; /* left on the clock */
 /* left, right click on empty bar: moonchild's split beside, below */
 static const char *splitbeside[] = { "pkill", "-RTMIN+21", "-x", "moonchild", NULL };
 static const char *splitbelow[]  = { "pkill", "-RTMIN+22", "-x", "moonchild", NULL };

@@ -102,7 +102,8 @@ mkdir -p "$t/bin"
 printf '#!/bin/sh\necho "$1" >> "%s/menus"\n' "$t" > "$t/bin/ivory-menu"
 printf '#!/bin/sh\necho "$*" >> "%s/signals"\n' "$t" > "$t/bin/pkill"
 printf '#!/bin/sh\necho foot >> "%s/launched"\n' "$t" > "$t/bin/foot"
-chmod +x "$t/bin/ivory-menu" "$t/bin/pkill" "$t/bin/foot"
+printf '#!/bin/sh\necho "$*" >> "%s/wpctl"\n' "$t" > "$t/bin/wpctl"
+chmod +x "$t/bin/ivory-menu" "$t/bin/pkill" "$t/bin/foot" "$t/bin/wpctl"
 (PATH="$t/bin:$PATH"; xrun ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1 \
 	"$t/build/ivory" > "$t/log" 2>&1) &
 iv=$!
@@ -125,6 +126,7 @@ c scroll 24 4 -1
 check "scrolling over the workspaces steps them" soon has "ws 1 active"
 
 # rows: a at 280, b at 320, then the pinned foot, emacs and librewolf
+c act b > /dev/null
 soon has "top b active shown"
 c move 24 280
 sleep 0.6
@@ -150,27 +152,34 @@ check "without going there" has "ws 1 active"
 kill "$wf"
 soon napps foot 0
 
-if has "top a active shown"; then next=b; pid=$wb; else next=a; pid=$wa; fi
+if has "top a active shown"; then next=b; else next=a; fi
 c scroll 24 150 1
 check "scrolling over the bar steps the apps" soon has "top $next active shown"
 c click 24 150 274
-check "a middle click on the bar closes the current app" soon grep -qx closed "$t/$next"
-check "and the client goes" soon dead "$pid"
+c click 24 700 274
+sleep 0.5
+check "middle clicks on empty space or the clock close nothing" alive "$wa"
+check "nor anything else" alive "$wb"
+c click 24 280 274
+check "a middle click on an app closes it" soon grep -qx closed "$t/b"
+check "and the client goes" soon dead "$wb"
 c click 24 150 272
 c click 24 150 273
 check "left and right clicks on empty space toggle the splits" \
 	soon grep -qz -- '-RTMIN+21 -x moonchild.-RTMIN+22 -x moonchild' "$t/signals"
 c click 24 700 272
+check "a left click on the clock toggles muting" soon grep -qx 'set-mute @DEFAULT_AUDIO_SINK@ toggle' "$t/wpctl"
 c click 24 700 273
-check "and on the clock open the launcher and the clipboard" soon grep -qz 'launcher.clipboard' "$t/menus"
+c click 24 4 272
+c click 24 4 273
+check "only clicks on the current workspace open the launcher and the clipboard" \
+	soon grep -qzx 'launcher.clipboard.' "$t/menus"
 c click 24 35 273
 c click 24 35 274
 check "right and middle clicks on another workspace ask to move the window there, following it or not" \
 	soon grep -qz -- '-RTMIN+2 -x moonchild.-RTMIN+12 -x moonchild' "$t/signals"
 c click 24 35 272
 soon has "ws 2 active"
-c click 24 680 274
-check "and one on the clock closes its app" soon grep -qx closed "$t/c"
 
 check "the clock isn't highlighted" none "0,640 48x80" "$purple"
 kill -RTMIN "$iv"
