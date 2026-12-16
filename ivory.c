@@ -139,10 +139,14 @@ static struct wl_list groups; /* Group.link */
 static int dirty;             /* something on the bars may have changed */
 static Bar *pbar;             /* the bar under the pointer */
 static double px, py;         /* where on it */
-static const void *hovered;   /* the app last acted on, until the pointer leaves it */
+static Task *previewed;       /* the app hovered long enough, which moonchild shows */
+static Task *dragged;         /* the app a left press holds, moved where it is dragged */
+static int drag;              /* 1: a left press on an app is held; 2: and a move is owed */
+static int ordered;           /* the compositor keeps the apps' order: orderedby */
 static int hoverfd, clockfd, sigfd;
 static double barscroll;      /* vertical scroll since the last step */
 static int scrollwhat = -1;   /* 0 apps, 1 workspaces, 2 brightness, 3 volume; -1 till a scroll starts */
+static char scrollapp[256];   /* with 0: the app whose windows it steps, else the bar's apps */
 static double axisv;          /* this frame's vertical scroll */
 static int axis120, axisinv;  /* its wheel 120ths, and whether natural scrolling flipped it */
 static int axisfinger;        /* from a touchpad, not a wheel or trackpoint */
@@ -876,13 +880,6 @@ hitat(Bar *b, int core)
 	return NULL;
 }
 
-/* what a bar entry stands for: its window, its pinned app, or NULL */
-static const void *
-hitkey(Hit *h)
-{
-	return h->t ? (const void *)h->t : (const void *)h->pin;
-}
-
 static void
 activate(Task *t)
 {
@@ -890,18 +887,43 @@ activate(Task *t)
 		zwlr_foreign_toplevel_handle_v1_activate(t->h, seat);
 }
 
-/* a pinned app: focus it wherever it is open, else launch it */
+/* the app at h, or none: moonchild shows it beside the bar, other compositors take
+ * the rectangle for a minimise hint; an empty one hides it */
 static void
-pinact(const char *const *pin)
+preview(Task *t, Hit *h)
 {
-	Task *t;
+	if (previewed && previewed != t && pbar)
+		zwlr_foreign_toplevel_handle_v1_set_rectangle(previewed->h, pbar->s, 0, 0, 0, 0);
+	if (t && t != previewed)
+		zwlr_foreign_toplevel_handle_v1_set_rectangle(t->h, pbar->s, 0, h->y0 * 120 / scale120(pbar),
+			barwidth, (h->y1 - h->y0) * 120 / scale120(pbar));
+	previewed = t;
+}
 
-	wl_list_for_each(t, &tasks, link)
-		if (!t->parent && t->appid && !strcmp(t->appid, pin[0])) {
-			activate(t);
-			return;
-		}
-	launch(pin + 1);
+/* hover() in ms, or never with 0 */
+static void
+hoverin(int ms)
+{
+	timerfd_settime(hoverfd, 0, &(struct itimerspec){ .it_value = { ms / 1000, ms % 1000 * 1000000 } }, NULL);
+}
+
+/* t takes to's place in the bar, steps away, the apps between shifting over */
+static void
+movetask(Task *t, Task *to, int steps)
+{
+	Task *d;
+
+	if (ordered) { /* a place at a time: it announces them all again, in its order */
+		spawn(steps < 0 ? taskearlier : tasklater);
+		drag = 2;
+		return;
+	}
+	wl_list_for_each(d, &tasks, link)
+		if (d == t || d == to)
+			break;
+	wl_list_remove(&t->link);
+	wl_list_insert(d == t ? &to->link : to->link.prev, &t->link);
+	dirty = 1;
 }
 
 static void
@@ -942,22 +964,22 @@ menuat(Bar *b, const char *const *cmd)
 		unsetenv(vars[i]);
 }
 
-/* an open app: left focuses it, right opens another; a pinned app: launch it; another
- * workspace: left goes there, right moves the window there and follows, middle only moves
- * it; the current one, the clock or battery: left the launcher, right the clipboard;
- * empty bar: the splits; middle elsewhere closes the app clicked, else the current one */
+/* an open app: left focuses it (dragging it moves it), right opens another; a pinned
+ * app: left launches it here; another workspace: left goes there, right moves the window
+ * there and follows, middle only moves it; the current one, the clock or battery: left
+ * the launcher, right the clipboard; empty bar: the splits; middle elsewhere closes the
+ * app clicked, else the current one */
 static void
 barclick(Bar *b, uint32_t button)
 {
 	Hit *h = hitat(b, 0);
-	const void *was = hovered;
 	Ws *ws[MAXWS];
 	Task *t;
 	size_t i;
 	char v[16];
 
-	if (h) /* hover must not act on it again */
-		hovered = hitkey(h);
+	preview(NULL, NULL);
+	hoverin(0); /* it may be focused next */
 	if (h && h->kind == HitWs && !h->w->active && button == BTN_LEFT) {
 		ext_workspace_handle_v1_activate(h->w->h);
 		ext_workspace_manager_v1_commit(wsmgr);
@@ -984,9 +1006,10 @@ barclick(Bar *b, uint32_t button)
 			activate(h->t);
 	} else if (h->kind == HitTask) {
 		activate(h->t);
+		dragged = h->t;
+		drag = 1;
 	} else if (h->kind == HitPin) {
-		if (was != h->pin) /* else hovering did already */
-			pinact(h->pin);
+		launch(h->pin + 1);
 	} else {
 		menuat(b, button == BTN_LEFT ? menucmd : clipcmd);
 	}
@@ -1000,25 +1023,26 @@ hover(void)
 
 	while (read(hoverfd, &n, sizeof(n)) > 0)
 		;
-	if (!pbar || !(h = hitat(pbar, 1)) || hovered == hitkey(h))
-		return;
-	hovered = hitkey(h); /* one launch per visit, however slow */
-	if (h->t)
-		activate(h->t);
-	else
-		pinact(h->pin);
+	if (pbar && (h = hitat(pbar, 1)) && h->t && !current(h->t)) /* not the one in front */
+		preview(h->t, h);
 }
 
-/* scrolling steps the apps, the workspaces, brightness (battery) or volume (clock) */
+/* scrolling steps an app's windows (its icon), the apps (between them), the workspaces,
+ * brightness (battery) or volume (clock) */
 static void
 barscrolled(Bar *b, double d)
 {
-	Hit *h, apps[LENGTH(b->hits)];
+	Hit *h;
+	Task *ts[LENGTH(b->hits)], *t;
 	Ws *ws[MAXWS];
-	int n, m, i, step;
+	int n = 0, i, step;
+	const char *app;
 
 	if (scrollwhat < 0) { /* a new scroll steps at once */
-		scrollwhat = !(h = hitat(b, 0)) || h->kind == HitTask || h->kind == HitPin ? 0
+		h = hitat(b, 0);
+		app = !h ? NULL : h->t ? h->t->appid : h->pin ? h->pin[0] : NULL;
+		snprintf(scrollapp, sizeof(scrollapp), "%s", app ? app : "");
+		scrollwhat = !h || h->kind == HitTask || h->kind == HitPin ? 0
 			: h->kind == HitWs ? 1 : h->kind == HitBat ? 2 : 3;
 		barscroll = copysign(scrollstep, d);
 	} else if (fabs(barscroll += d) < scrollstep) {
@@ -1033,27 +1057,27 @@ barscrolled(Bar *b, double d)
 			;
 		ext_workspace_handle_v1_activate(ws[((i < n ? i : 0) + step + n) % n]->h);
 		ext_workspace_manager_v1_commit(wsmgr);
-	} else if (!scrollwhat) {
-		m = barapps(b, apps, LENGTH(apps));
-		for (i = n = 0; i < m; i++)
-			if (apps[i].t)
-				apps[n++] = apps[i];
-		for (i = 0; i < n && !current(apps[i].t); i++)
+	} else if (!scrollwhat) { /* an app's windows, wherever they are, or the bar's apps */
+		wl_list_for_each(t, &tasks, link)
+			if (!t->parent && n < (int)LENGTH(ts) && (*scrollapp
+					? t->appid && !strcmp(t->appid, scrollapp) : hasout(&t->outs, b->out)))
+				ts[n++] = t;
+		for (i = 0; i < n && !current(ts[i]); i++)
 			;
 		if (n)
-			activate(apps[i < n ? ((i + step) % n + n) % n : step > 0 ? 0 : n - 1].t);
+			activate(ts[i < n ? ((i + step) % n + n) % n : step > 0 ? 0 : n - 1]);
 	}
 }
 
 /* pointer */
+static void pointermotion(void *data, struct wl_pointer *p, uint32_t time, wl_fixed_t x, wl_fixed_t y);
+
 static void
 pointerenter(void *data, struct wl_pointer *p, uint32_t serial, struct wl_surface *s,
 	wl_fixed_t x, wl_fixed_t y)
 {
 	pbar = s ? wl_surface_get_user_data(s) : NULL;
-	px = wl_fixed_to_double(x);
-	py = wl_fixed_to_double(y);
-	scrollwhat = -1;
+	pointermotion(data, p, 0, x, y); /* resting where it came in counts as hovering */
 	if (shapedev)
 		wp_cursor_shape_device_v1_set_shape(shapedev, serial,
 			WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
@@ -1062,26 +1086,36 @@ pointerenter(void *data, struct wl_pointer *p, uint32_t serial, struct wl_surfac
 static void
 pointerleave(void *data, struct wl_pointer *p, uint32_t serial, struct wl_surface *s)
 {
+	preview(NULL, NULL);
 	pbar = NULL;
-	hovered = NULL;
-	timerfd_settime(hoverfd, 0, &(struct itimerspec){ 0 }, NULL);
+	drag = 0;
+	hoverin(0);
 }
 
 static void
 pointermotion(void *data, struct wl_pointer *p, uint32_t time, wl_fixed_t x, wl_fixed_t y)
 {
 	Hit *h;
+	Task *t = NULL;
+	int i;
 
 	px = wl_fixed_to_double(x);
 	py = wl_fixed_to_double(y);
 	scrollwhat = -1;
 	if (!pbar)
 		return;
-	if (!(h = hitat(pbar, 1)))
-		hovered = NULL;
-	else if (hitkey(h) != hovered)
-		timerfd_settime(hoverfd, 0, &(struct itimerspec){ .it_value = {
-			hoverdelay / 1000, hoverdelay % 1000 * 1000000 } }, NULL);
+	if (drag) { /* the app pressed, or once announced again, the focused one */
+		h = hitat(pbar, 0);
+		for (i = 0; i < pbar->nhits && !((t = pbar->hits[i].t) && (dragged ? t == dragged : current(t))); i++)
+			;
+		if (drag == 1 && i < pbar->nhits && h && h->kind == HitTask && h->t != t
+				&& (!ordered || current(t))) /* else the compositor moves another */
+			movetask(dragged = t, h->t, (int)(h - pbar->hits) - i);
+	} else if (!(h = hitat(pbar, 1)) || h->t != previewed) {
+		preview(NULL, NULL);
+		if (h && h->t && !current(h->t))
+			hoverin(hoverdelay);
+	}
 }
 
 static void
@@ -1090,6 +1124,8 @@ pointerbutton(void *data, struct wl_pointer *p, uint32_t serial, uint32_t time,
 {
 	if (pbar && state == WL_POINTER_BUTTON_STATE_PRESSED)
 		barclick(pbar, button);
+	else
+		drag = 0;
 }
 
 static void
@@ -1194,6 +1230,7 @@ taskappid(void *data, struct zwlr_foreign_toplevel_handle_v1 *h, const char *id)
 	Task *t = data;
 	free(t->appid);
 	t->appid = estrdup(id);
+	dirty = 1;
 }
 
 static void
@@ -1217,12 +1254,12 @@ taskstatechanged(void *data, struct zwlr_foreign_toplevel_handle_v1 *h, struct w
 	t->active = 0;
 	wl_array_for_each(e, st)
 		t->active |= *e == ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_ACTIVATED;
+	dirty = 1;
 }
 
 static void
-taskdone(void *data, struct zwlr_foreign_toplevel_handle_v1 *h)
+taskdone(void *data, struct zwlr_foreign_toplevel_handle_v1 *h) /* titles alone change nothing shown */
 {
-	dirty = 1;
 }
 
 static void
@@ -1230,8 +1267,14 @@ taskclosed(void *data, struct zwlr_foreign_toplevel_handle_v1 *h)
 {
 	Task *t = data, *d;
 
-	if (hovered == t)
-		hovered = NULL;
+	if (previewed == t) { /* its window, and moonchild's preview of it, gone; or announced again */
+		previewed = NULL;
+		hoverin(1);
+	}
+	if (dragged == t) { /* maybe announced again, moved */
+		dragged = NULL;
+		drag -= drag > 1;
+	}
 	wl_list_for_each(d, &tasks, link)
 		if (d->parent == t->h)
 			d->parent = NULL;
@@ -1247,6 +1290,7 @@ taskparent(void *data, struct zwlr_foreign_toplevel_handle_v1 *h,
 	struct zwlr_foreign_toplevel_handle_v1 *parent)
 {
 	((Task *)data)->parent = parent;
+	dirty = 1;
 }
 
 static const struct zwlr_foreign_toplevel_handle_v1_listener tasklistener = {
@@ -1499,8 +1543,11 @@ barsurface(Bar *b)
 static void
 barunsurface(Bar *b)
 {
-	if (pbar == b)
+	if (pbar == b) { /* no leave or release follows */
+		preview(NULL, NULL);
 		pbar = NULL;
+		drag = 0;
+	}
 	if (b->inhibit)
 		zwp_idle_inhibitor_v1_destroy(b->inhibit);
 	if (b->vp)
@@ -1686,6 +1733,7 @@ main(int argc, char *argv[])
 	sigset_t set;
 	Bar *b, *tmp;
 	int i, run = 1;
+	const char *desk = getenv("XDG_CURRENT_DESKTOP");
 
 	if (argc == 2 && !strcmp(argv[1], "-v"))
 		return puts("ivory-" VERSION), 0;
@@ -1693,6 +1741,7 @@ main(int argc, char *argv[])
 		fputs("usage: ivory [-v]\n", stderr);
 		return 1;
 	}
+	ordered = desk && !strcmp(desk, orderedby);
 	signal(SIGCHLD, SIG_IGN);
 	signal(SIGPIPE, SIG_IGN);
 	sigemptyset(&set);

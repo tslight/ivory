@@ -1,7 +1,7 @@
 # fcft is linked directly: its .pc pulls in tllist, a header-only build dep.
 VERSION = 0.1
 PREFIX  = /usr/local
-ACTIONS = lock caffeine logout suspend reboot poweroff
+ACTIONS = lock caffeine quit logout suspend reboot poweroff
 PKG_CONFIG = pkg-config
 PKGS    = wayland-client pixman-1 libpng
 WP      := $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-protocols)

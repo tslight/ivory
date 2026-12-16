@@ -24,9 +24,12 @@ Top to bottom:
 
 * What it does
 
-- an app: left click focuses it, right opens another (pinned apps only);
-  resting the pointer on it focuses it too
-- a pinned app: click or rest on it to focus it, or launch it if it isn't open
+- an app: left click focuses it, right opens another (pinned apps only); drag
+  it with the left button to move it along the bar. Rest the pointer on it and
+  moonchild shows a preview of its window beside it, unless it's the focused
+  one
+- a pinned app: click to launch it on this workspace, even if it's open on
+  another
 - another workspace: left click to go there; right click moves the focused
   window there and follows it, middle click only moves it
 - the current workspace, the clock or the battery: left click for the
@@ -35,9 +38,20 @@ Top to bottom:
 - empty bar: left click splits the screen side by side, right click one above
   the other; again to unsplit
 - middle click anywhere else closes the focused app, or on an app, that app
-- scroll over the workspaces or apps to step through them: scrolling down goes
-  down the bar, natural scrolling or not; over the battery for brightness, over
-  the clock for volume. A new scroll steps at once.
+- scroll over the workspaces or between the apps to step through them:
+  scrolling down goes down the bar, natural scrolling or not. Over an app,
+  scrolling steps through that app's windows, on any workspace. Over the
+  battery for brightness, over the clock for volume. A new scroll steps at
+  once.
+
+Under moonchild the apps are in her window order, the one Mod+H and Mod+L
+step through; dragging an app moves its window in it, a place at a time
+(=taskearlier= and =tasklater= in =config.h=). Elsewhere ivory keeps its own
+order, which dragging changes.
+
+Previews ask with the hovered window's rectangle (wlr-foreign-toplevel's
+=set_rectangle=), which other compositors take as a minimise hint, so there
+resting on an app does nothing.
 
 Moving windows and splitting are moonchild's, which ivory asks for with
 signals (=wsfollow=, =wsmove=, =splitbeside= and =splitbelow= in =config.h=); on
@@ -57,18 +71,19 @@ ivory. Moonchild's keybindings use the same script, so the two look alike:
 #+begin_src sh
   ivory-menu launcher    # the apps fuzzel finds, as many lines as there are
   ivory-menu clipboard   # cliphist's history, as wide as its longest entry
-  ivory-menu power       # lock, caffeine, logout, suspend, reboot, poweroff
+  ivory-menu power       # lock, caffeine, quit, logout, suspend, reboot, poweroff
   ivory-menu suspend     # or any of those directly
 #+end_src
 
-=make install= also adds each power action to the launcher, as ⏻ Lock,
-⏻ Caffeine, ⏻ Logout, ⏻ Suspend, ⏻ Reboot and ⏻ Poweroff, which sort after
-the apps until you launch one often enough for fuzzel to move it up.
+The power menu lists them as the launcher does, ⏻ Lock and so on; quit, which
+quits moonchild, only while moonchild runs. =make install= also adds each to
+the launcher, as ⏻ Lock, ⏻ Caffeine, ⏻ Quit, ⏻ Logout, ⏻ Suspend, ⏻ Reboot
+and ⏻ Poweroff, which sort after the apps until you launch one often enough
+for fuzzel to move it up.
 
 Run from a keybinding, a menu opens in the middle of the screen. ivory opens it
 beside the bar, at the pointer, by setting =MENUANCHOR=, =MENUY= and
-=MENUOUTPUT=; =MENUCOLS= and =MENULINES= say how much fits. Setting =MENUQUIT=
-adds a quit entry to the power menu that runs it.
+=MENUOUTPUT=; =MENUCOLS= and =MENULINES= say how much fits.
 
 * Requirements
 

@@ -1,6 +1,6 @@
 static const int barwidth          = 48; /* logical px */
 static const int barpad            = 8; /* logical px */
-static const int hoverdelay        = 100; /* ms resting on an app before it is focused, or launched */
+static const int hoverdelay        = 300; /* ms resting on an app before moonchild previews it */
 static const char *fonts[]         = { "monospace:size=11:weight=bold" };
 static const uint32_t barbg        = 0x000000ff;
 static const uint32_t barfg        = 0xbbbbbbff;
@@ -29,6 +29,12 @@ static const char *splitbelow[]  = { "pkill", "-RTMIN+22", "-x", "moonchild", NU
  * moves it; $WS is the workspace's place on the bar, from 1 (sway: swaymsg move to workspace) */
 static const char *wsfollow[] = { "/bin/sh", "-c", "pkill -RTMIN+$WS -x moonchild", NULL };
 static const char *wsmove[]   = { "/bin/sh", "-c", "pkill -RTMIN+$((WS + 10)) -x moonchild", NULL };
+/* dragging an app under the compositor XDG_CURRENT_DESKTOP calls orderedby, which keeps the
+ * apps' order and announces them again in it, asks it to move the app a place earlier, later;
+ * elsewhere ivory keeps its own order */
+static const char *orderedby = "moonchild";
+static const char *taskearlier[] = { "pkill", "-RTMIN+23", "-x", "moonchild", NULL };
+static const char *tasklater[]   = { "pkill", "-RTMIN+24", "-x", "moonchild", NULL };
 /* scrolling up, down on the battery, the clock */
 static const char *brightup[]   = { "brightnessctl", "-q", "set", "5%+", NULL };
 static const char *brightdown[] = { "brightnessctl", "-q", "set", "5%-", NULL };

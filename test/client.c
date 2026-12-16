@@ -8,6 +8,7 @@
  *   wltest lock SECONDS       lock the session, wait, then unlock
  *   wltest move X Y           move a virtual pointer
  *   wltest click X Y BUTTON   click there (272 left, 273 right, 274 middle)
+ *   wltest drag X Y X2 Y2     drag from there with the left button, in steps, to X2 Y2
  *   wltest scroll X Y STEPS   scroll there, positive is down
  */
 #define _GNU_SOURCE
@@ -293,7 +294,8 @@ static void
 pointer(int argc, char *argv[])
 {
 	struct zwlr_virtual_pointer_v1 *vp;
-	uint32_t x, y, t = 1;
+	uint32_t x, y, b, t = 1;
+	int i;
 
 	if (!vpmgr || !seat || argc < 4)
 		die("no virtual pointer");
@@ -303,11 +305,19 @@ pointer(int argc, char *argv[])
 	zwlr_virtual_pointer_v1_motion_absolute(vp, t++, x, y, 1280, 720);
 	zwlr_virtual_pointer_v1_frame(vp);
 	wl_display_roundtrip(dpy);
-	if (!strcmp(argv[1], "click") && argc > 4) {
+	if ((!strcmp(argv[1], "click") && argc > 4) || (!strcmp(argv[1], "drag") && argc > 5)) {
+		b = *argv[1] == 'c' ? atoi(argv[4]) : 272; /* drag: left, let go at argv[4], argv[5] */
 		usleep(50000);
-		zwlr_virtual_pointer_v1_button(vp, t++, atoi(argv[4]), WL_POINTER_BUTTON_STATE_PRESSED);
+		zwlr_virtual_pointer_v1_button(vp, t++, b, WL_POINTER_BUTTON_STATE_PRESSED);
 		zwlr_virtual_pointer_v1_frame(vp);
-		zwlr_virtual_pointer_v1_button(vp, t++, atoi(argv[4]), WL_POINTER_BUTTON_STATE_RELEASED);
+		for (i = 1; *argv[1] == 'd' && i <= 8; i++) {
+			wl_display_roundtrip(dpy);
+			usleep(30000);
+			zwlr_virtual_pointer_v1_motion_absolute(vp, t++, x + ((int)atoi(argv[4]) - (int)x) * i / 8,
+				y + ((int)atoi(argv[5]) - (int)y) * i / 8, 1280, 720);
+			zwlr_virtual_pointer_v1_frame(vp);
+		}
+		zwlr_virtual_pointer_v1_button(vp, t++, b, WL_POINTER_BUTTON_STATE_RELEASED);
 		zwlr_virtual_pointer_v1_frame(vp);
 	} else if (!strcmp(argv[1], "scroll") && argc > 4) {
 		usleep(50000);
@@ -333,7 +343,7 @@ main(int argc, char *argv[])
 	int i;
 
 	if (argc < 2)
-		die("usage: wltest state|ws|act|close|fs|window|layer|lock|move|click|scroll ...");
+		die("usage: wltest state|ws|act|close|fs|window|layer|lock|move|click|drag|scroll ...");
 	if (!(dpy = wl_display_connect(NULL)))
 		die("cannot connect");
 	wl_registry_add_listener(wl_display_get_registry(dpy), &regl, NULL);
@@ -408,7 +418,8 @@ main(int argc, char *argv[])
 		ext_session_lock_v1_unlock_and_destroy(lk);
 		wl_display_roundtrip(dpy);
 		puts("unlocked");
-	} else if (!strcmp(argv[1], "move") || !strcmp(argv[1], "click") || !strcmp(argv[1], "scroll")) {
+	} else if (!strcmp(argv[1], "move") || !strcmp(argv[1], "click") || !strcmp(argv[1], "drag")
+			|| !strcmp(argv[1], "scroll")) {
 		pointer(argc, argv);
 	} else {
 		die("unknown command");

@@ -48,6 +48,10 @@ pixels() {
 }
 some() { [ "$(pixels "$1" "$2")" -gt "${3:-20}" ]; }
 none() { [ "$(pixels "$1" "$2")" -eq 0 ]; }
+# the current app's row: its highlight's top, below the workspaces
+highlit() { [ "$(run grim -t ppm -g "4,100 1x500" - 2>/dev/null | tail -c 1500 |
+	od -An -v -tx1 -w3 | grep -n "$purple" | head -n 1 | cut -d: -f1)" -eq "$(($1 - 99))" ]; }
+napps() { [ "$(c state | grep -c "^top $1")" -eq "$2" ]; }
 zone() { msg -t get_workspaces | grep -q "\"x\": $1,"; }
 
 echo "# building in $t"
@@ -97,7 +101,8 @@ mkdir -p "$t/bin"
 # shellcheck disable=SC2016 # $1 is the stub's
 printf '#!/bin/sh\necho "$1" >> "%s/menus"\n' "$t" > "$t/bin/ivory-menu"
 printf '#!/bin/sh\necho "$*" >> "%s/signals"\n' "$t" > "$t/bin/pkill"
-chmod +x "$t/bin/ivory-menu" "$t/bin/pkill"
+printf '#!/bin/sh\necho foot >> "%s/launched"\n' "$t" > "$t/bin/foot"
+chmod +x "$t/bin/ivory-menu" "$t/bin/pkill" "$t/bin/foot"
 (PATH="$t/bin:$PATH"; xrun ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1 \
 	"$t/build/ivory" > "$t/log" 2>&1) &
 iv=$!
@@ -118,6 +123,32 @@ c click 24 35 272
 check "clicking another workspace goes there" soon has "ws 2 active"
 c scroll 24 4 -1
 check "scrolling over the workspaces steps them" soon has "ws 1 active"
+
+# rows: a at 280, b at 320, then the pinned foot, emacs and librewolf
+soon has "top b active shown"
+c move 24 280
+sleep 0.6
+check "hovering over an app doesn't focus it" has "top b active shown"
+c drag 24 280 24 320
+check "a left press focuses an app" soon has "top a active shown"
+check "and dragging it moves it in the bar" soon highlit 302
+msg -q workspace 2
+cbg window a > "$t/a2"; wa2=$bgpid
+soon napps a 2
+msg -q workspace 1
+soon has "top a active shown"
+c scroll 24 320 1
+check "scrolling on an app steps through its windows, across workspaces" soon has "ws 2 active"
+kill "$wa2"
+soon napps a 1
+cbg window foot > "$t/foot"; wf=$bgpid
+soon has "top foot active shown"
+msg -q workspace 1
+c click 24 360 272
+check "a pinned app open elsewhere is launched here" soon grep -qx foot "$t/launched"
+check "without going there" has "ws 1 active"
+kill "$wf"
+soon napps foot 0
 
 if has "top a active shown"; then next=b; pid=$wb; else next=a; pid=$wa; fi
 c scroll 24 150 1
