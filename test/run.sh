@@ -67,8 +67,6 @@ check "builds with the sanitizers" make -s -C "$t/build" DEBUG=1 \
 
 mkdir -p "$t/wl"
 for x in "$WP/stable/xdg-shell/xdg-shell.xml" "$WP/staging/ext-workspace/ext-workspace-v1.xml" \
-		"$WP/staging/ext-session-lock/ext-session-lock-v1.xml" \
-		"$src/protocols/wlr-layer-shell-unstable-v1.xml" \
 		"$src/protocols/wlr-foreign-toplevel-management-unstable-v1.xml" \
 		"$src/test/wlr-virtual-pointer-unstable-v1.xml"; do
 	n=$(basename "$x" .xml)
@@ -112,6 +110,7 @@ check "ivory takes its 48 px" soon zone 48
 check "and draws the current workspace in purple" soon some "0,0 48x16" "$purple"
 
 cbg window a > "$t/a"; wa=$bgpid
+soon has "top a"
 cbg window b > "$t/b"; wb=$bgpid
 soon has "ws 1 active" && soon has "top b active shown"
 msg -q workspace 2
@@ -126,8 +125,6 @@ c scroll 24 4 -1
 check "scrolling over the workspaces steps them" soon has "ws 1 active"
 
 # rows: a at 280, b at 320, then the pinned foot, emacs and librewolf
-c act b > /dev/null
-soon has "top b active shown"
 c move 24 280
 sleep 0.6
 check "hovering over an app doesn't focus it" has "top b active shown"
@@ -174,10 +171,11 @@ c click 24 4 272
 c click 24 4 273
 check "only clicks on the current workspace open the launcher and the clipboard" \
 	soon grep -qzx 'launcher.clipboard.' "$t/menus"
+c click 24 35 275
 c click 24 35 273
 c click 24 35 274
-check "right and middle clicks on another workspace ask to move the window there, following it or not" \
-	soon grep -qz -- '-RTMIN+2 -x moonchild.-RTMIN+12 -x moonchild' "$t/signals"
+check "right and middle clicks on another workspace ask to move the window there, following it or not, side ones nothing" \
+	soon grep -qz -- '-RTMIN+22 -x moonchild.-RTMIN+2 -x moonchild.-RTMIN+12 -x moonchild' "$t/signals"
 c click 24 35 272
 soon has "ws 2 active"
 

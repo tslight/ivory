@@ -15,9 +15,9 @@ case $what in
 launcher)
 	# as many lines as fuzzel will have apps, up to $lines: those not hidden, the first of each id
 	d=${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
-	n=$(IFS=:; for p in $d; do
-		find -L "$p/applications" -name '*.desktop' -printf '%P\t%p\n' 2>/dev/null
-	done | awk -F'\t' -v max="$lines" 'n >= max { exit } !s[$1]++ {
+	n=$(IFS=:; for p in $d; do a=$a$p/applications:; done
+	# shellcheck disable=SC2086 # split at the colons
+	find -L $a -name '*.desktop' -printf '%P\t%p\n' 2>/dev/null | awk -F'\t' -v max="$lines" 'n >= max { exit } !s[$1]++ {
 		ok = 1; e = 0
 		while ((getline l < $2) > 0)
 			if (l ~ /^\[/) e = l == "[Desktop Entry]"

@@ -27,7 +27,7 @@ Top to bottom:
 - an app: left click focuses it, right opens another (pinned apps only),
   middle closes it; drag it with the left button to move it along the bar.
   Rest the pointer on it and moonchild shows a preview of its window beside
-  it, unless it's the focused one
+  it, on whichever side has room, unless it's the focused one
 - a pinned app: left or right click to launch it on this workspace, even if
   it's open on another
 - another workspace: left click to go there; right click moves the focused
