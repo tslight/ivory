@@ -50,16 +50,17 @@ Top to bottom:
 
 Under moonchild the apps are in her window order, the one Mod+H and Mod+L
 step through; dragging an app moves its window in it, a place at a time
-(=taskmove= in =config.h=, with the places in =$FROM= and =$TO=). Elsewhere ivory keeps its own
-order, which dragging changes.
+(=taskmove= in =config.h=, with the places in =$FROM= and =$TO=). Elsewhere
+ivory keeps its own order, which dragging changes.
 
 Previews ask with the hovered window's rectangle (wlr-foreign-toplevel's
 =set_rectangle=), which other compositors take as a minimise hint, so there
 resting on an app does nothing.
 
-Moving windows and splitting are moonchild's, which ivory asks for with
-signals (=wsfollow=, =wsmove=, =splitbeside= and =splitbelow= in =config.h=); on
-another compositor, point those at its own commands, e.g. =swaymsg=.
+Moving windows and splitting are moonchild's, which ivory asks for by writing
+lines to her =$MOONCHILD= FIFO (=wsfollow=, =wsmove=, =splitbeside=,
+=splitbelow= and =taskmove= in =config.h=); on another compositor, point those
+at its own commands, e.g. =swaymsg=.
 
 Caffeine (no idle, no lock) is toggled by clicking the battery, or with
 SIGRTMIN:
@@ -81,7 +82,7 @@ ivory. Moonchild's keybindings use the same script, so the two look alike:
 #+end_src
 
 The power menu lists them as the launcher does, ⏻ Lock and so on; quit, which
-quits moonchild, only in a moonchild session. =make install= also adds each to
+quits moonchild, only in a moonchild session (where =$MOONCHILD= is set). =make install= also adds each to
 the launcher, as ⏻ Lock, ⏻ Caffeine, ⏻ Quit, ⏻ Logout, ⏻ Suspend, ⏻ Reboot
 and ⏻ Poweroff, which sort after the apps until you launch one often enough
 for fuzzel to move it up.

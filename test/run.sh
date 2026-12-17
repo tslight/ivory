@@ -98,12 +98,11 @@ check "with nothing reserved" zone 0
 mkdir -p "$t/bin"
 # shellcheck disable=SC2016 # $1 is the stub's
 printf '#!/bin/sh\necho "$1" >> "%s/menus"\n' "$t" > "$t/bin/ivory-menu"
-printf '#!/bin/sh\necho "$*" >> "%s/signals"\n' "$t" > "$t/bin/pkill"
 printf '#!/bin/sh\necho foot >> "%s/launched"\n' "$t" > "$t/bin/foot"
 printf '#!/bin/sh\necho librewolf >> "%s/launched"\n' "$t" > "$t/bin/librewolf"
 printf '#!/bin/sh\necho "$*" >> "%s/wpctl"\n' "$t" > "$t/bin/wpctl"
-chmod +x "$t/bin/ivory-menu" "$t/bin/pkill" "$t/bin/foot" "$t/bin/librewolf" "$t/bin/wpctl"
-(PATH="$t/bin:$PATH"; xrun ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1 \
+chmod +x "$t/bin/ivory-menu" "$t/bin/foot" "$t/bin/librewolf" "$t/bin/wpctl"
+(PATH="$t/bin:$PATH"; xrun MOONCHILD="$t/ctl" ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1 \
 	"$t/build/ivory" > "$t/log" 2>&1) &
 iv=$!
 pids="$pids $iv"
@@ -171,7 +170,7 @@ check "and the client goes" soon dead "$wb"
 c click 24 150 272
 c click 24 150 273
 check "left and right clicks on empty space toggle the splits" \
-	soon grep -qz -- '-RTMIN+21 -x moonchild.-RTMIN+22 -x moonchild' "$t/signals"
+	soon grep -qzx 'beside.below.' "$t/ctl"
 c click 24 700 272
 check "a left click on the clock toggles muting" soon grep -qx 'set-mute @DEFAULT_AUDIO_SINK@ toggle' "$t/wpctl"
 c click 24 700 273
@@ -183,7 +182,7 @@ c click 24 35 275
 c click 24 35 273
 c click 24 35 274
 check "right and middle clicks on another workspace ask to move the window there, following it or not, side ones nothing" \
-	soon grep -qz -- '-RTMIN+22 -x moonchild.-RTMIN+2 -x moonchild.-RTMIN+12 -x moonchild' "$t/signals"
+	soon grep -qzx 'beside.below.follow 2.send 2.' "$t/ctl"
 c click 24 35 272
 soon has "ws 2 active"
 

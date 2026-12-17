@@ -23,18 +23,20 @@ static const int menucell[] = { 9, 20 }; /* the font's character width, row heig
 static const char *menucmd[] = { "ivory-menu", "launcher", NULL };  /* left click on the current */
 static const char *clipcmd[] = { "ivory-menu", "clipboard", NULL }; /* workspace; right */
 static const char *mutecmd[] = { "wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle", NULL }; /* left on the clock */
-/* left, right click on empty bar: moonchild's split beside, below */
-static const char *splitbeside[] = { "pkill", "-RTMIN+21", "-x", "moonchild", NULL };
-static const char *splitbelow[]  = { "pkill", "-RTMIN+22", "-x", "moonchild", NULL };
+/* a command line to moonchild, written to its $MOONCHILD */
+#define CTL(line) { "/bin/sh", "-c", "echo \"" line "\" >> \"$MOONCHILD\"", NULL }
+/* left, right click on empty bar: split beside, below */
+static const char *splitbeside[] = CTL("beside");
+static const char *splitbelow[]  = CTL("below");
 /* right click on another workspace moves the focused window there and follows it, middle only
  * moves it; $WS is the workspace's place on the bar, from 1 (sway: swaymsg move to workspace) */
-static const char *wsfollow[] = { "/bin/sh", "-c", "pkill -RTMIN+$WS -x moonchild", NULL };
-static const char *wsmove[]   = { "/bin/sh", "-c", "pkill -RTMIN+$((WS + 10)) -x moonchild", NULL };
+static const char *wsfollow[] = CTL("follow $WS");
+static const char *wsmove[]   = CTL("send $WS");
 /* dragging an app under the compositor XDG_CURRENT_DESKTOP calls orderedby, which keeps the
  * apps' order and announces them again in it, asks it to move the app at place $FROM to $TO,
  * from 1; elsewhere ivory keeps its own order */
 static const char *orderedby = "moonchild";
-static const char *taskmove[] = { "/bin/sh", "-c", "pkill -RTMIN+25 -q $((FROM * 256 + TO)) -x moonchild", NULL };
+static const char *taskmove[] = CTL("move $FROM $TO");
 /* scrolling up, down on the battery, the clock */
 static const char *brightup[]   = { "brightnessctl", "-q", "set", "5%+", NULL };
 static const char *brightdown[] = { "brightnessctl", "-q", "set", "5%-", NULL };

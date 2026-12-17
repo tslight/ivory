@@ -3,7 +3,7 @@
 # moonchild, or one of the power menu's actions, which the launcher lists too.
 # MENUCOLS and MENULINES say how much fits; MENUANCHOR, MENUY and MENUOUTPUT
 # where it opens (the middle of the screen without them). Quit is moonchild's,
-# offered in its session.
+# offered in its session, which has $MOONCHILD.
 cols=${MENUCOLS:-80}
 lines=${MENULINES:-20}
 what=$1
@@ -36,14 +36,14 @@ clipboard)
 	c=$(printf '%s\n' "$l" | fuzzel --dmenu -l "$lines" -w "$w" -p 'clipboard ' "$@") &&
 		[ -n "$c" ] && printf '%s\n' "$c" | cliphist decode | wl-copy ;;
 power)
-	q=; [ "${XDG_CURRENT_DESKTOP-}" = moonchild ] && q='Quit quit'
+	q=; [ -p "${MOONCHILD-}" ] && q='Quit quit'
 	# shellcheck disable=SC2086 # two words, or none
 	c=$(printf '⏻ %s\t%s\n' Lock lock Caffeine caffeine $q Logout logout Suspend suspend Reboot reboot \
 		Poweroff poweroff | fuzzel --dmenu --with-nth=1 --accept-nth=2 -l $((${q:+1}+6)) -w 12 --hide-prompt "$@")
 	[ -n "$c" ] && exec "$0" "$c" ;;
 lock) exec waylock -fork-on-lock -init-color 0x000000 -input-color 0x7c3aed -fail-color 0xcc0000 ;;
 caffeine) exec pkill -RTMIN -x ivory ;;
-quit) exec pkill -USR2 -x moonchild ;;
+quit) echo quit >> "$MOONCHILD" ;;
 logout) exec loginctl terminate-session "$XDG_SESSION_ID" ;;
 suspend|reboot|poweroff) exec systemctl "$what" ;;
 *)

@@ -162,7 +162,9 @@ and
 .B taskmove
 in
 .IR config.h ,
-by default signals to moonchild.
+by default lines written to moonchild's
+.B $MOONCHILD
+FIFO.
 On another compositor, point them at its own commands, for example
 .BR swaymsg (1).
 .B wsfollow
@@ -186,6 +188,9 @@ commands above, the menus' and scrolling's commands, and the pinned apps.
 The menus' looks and entries are in
 .BR ivory\-menu (1).
 .SH ENVIRONMENT
+.TP
+.B MOONCHILD
+Where the default compositor commands write.
 .TP
 .B XDG_CURRENT_DESKTOP
 Compared with

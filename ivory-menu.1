@@ -50,7 +50,10 @@ Lock the screen with
 Toggle caffeine in ivory: no idling, so no dimming, locking or suspending.
 .TP
 .B quit
-Quit moonchild.
+Quit moonchild, by writing
+.B quit
+to
+.BR $MOONCHILD .
 .TP
 .B logout
 End the login session, with
@@ -80,9 +83,8 @@ Where the menu opens: the corner it is anchored to, its distance from that
 edge, and the output.
 Without them it opens in the middle of the screen.
 .TP
-.B XDG_CURRENT_DESKTOP
-.B moonchild
-adds Quit to the power menu.
+.B MOONCHILD
+moonchild's command FIFO: when it is one, Quit is in the power menu.
 .TP
 .BR XDG_DATA_HOME ", " XDG_DATA_DIRS
 Where the launcher's desktop entries are counted.

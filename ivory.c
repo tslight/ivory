@@ -714,7 +714,7 @@ barws(Bar *b, Ws **out)
 	return n;
 }
 
-/* an app is current if it or one of its dialogs is */
+/* an app is current if it or a dialog of it, at any depth, is */
 static int
 current(Task *t)
 {
@@ -722,7 +722,7 @@ current(Task *t)
 
 	if (t->active)
 		return 1;
-	wl_list_for_each(d, &tasks, link) /* or a dialog of it, or of that */
+	wl_list_for_each(d, &tasks, link)
 		if (d->parent == t->h && current(d))
 			return 1;
 	return 0;
@@ -906,6 +906,15 @@ preview(Task *t, Hit *h)
 }
 
 static void
+setnum(const char *name, int n)
+{
+	char v[16];
+
+	snprintf(v, sizeof(v), "%d", n);
+	setenv(name, v, 1);
+}
+
+static void
 shape(uint32_t s)
 {
 	if (shapedev)
@@ -943,7 +952,6 @@ static void
 dragto(Bar *b)
 {
 	Hit *h = hitat(b, 0), *d = &b->hits[dragi];
-	char v[16];
 	int k;
 
 	if (owed)
@@ -969,10 +977,8 @@ dragto(Bar *b)
 	if (ordered) {
 		for (k = 0; b->hits[k].kind != HitTask; k++)
 			;
-		snprintf(v, sizeof(v), "%d", dragi - k + 1);
-		setenv("FROM", v, 1);
-		snprintf(v, sizeof(v), "%d", (int)(h - b->hits) - k + 1);
-		setenv("TO", v, 1);
+		setnum("FROM", dragi - k + 1);
+		setnum("TO", h - b->hits - k + 1);
 		spawn(taskmove);
 		unsetenv("FROM");
 		unsetenv("TO");
@@ -1002,20 +1008,15 @@ caffeinate(void)
 	dirty = 1;
 }
 
-/* run a menu beside the bar at the pointer */
 static void
 menuat(Bar *b, const char *const *cmd)
 {
 	static const char *vars[] = { "MENUCOLS", "MENULINES", "MENUY", "MENUANCHOR", "MENUOUTPUT" };
 	int below = py > b->h / 2, y = below ? b->h - (int)py : (int)py, i;
-	char v[16];
 
-	snprintf(v, sizeof(v), "%d", MAX(1, (b->ow ? b->ow - barwidth : 720) / menucell[0] - 4));
-	setenv("MENUCOLS", v, 1);
-	snprintf(v, sizeof(v), "%d", MAX(1, (b->h - y) / menucell[1] - 3));
-	setenv("MENULINES", v, 1);
-	snprintf(v, sizeof(v), "%d", y);
-	setenv("MENUY", v, 1);
+	setnum("MENUCOLS", MAX(1, (b->ow ? b->ow - barwidth : 720) / menucell[0] - 4));
+	setnum("MENULINES", MAX(1, (b->h - y) / menucell[1] - 3));
+	setnum("MENUY", y);
 	setenv("MENUANCHOR", below ? "bottom-left" : "top-left", 1);
 	setenv("MENUOUTPUT", b->outname ? b->outname : "", 1);
 	spawn(cmd); /* the menu scopes what it starts */
@@ -1023,18 +1024,12 @@ menuat(Bar *b, const char *const *cmd)
 		unsetenv(vars[i]);
 }
 
-/* an open app: left focuses it, or dragged moves it, right opens another, middle
- * closes it; a pinned app: left launches it here; another workspace: left goes there,
- * right moves the window there and follows, middle only moves it; the current one: left
- * the launcher, right the clipboard; the clock: left mutes; the battery: left toggles
- * caffeine; empty bar: left, right split; middle anywhere else does nothing */
 static void
 barclick(Bar *b, uint32_t button)
 {
 	Hit *h = hitat(b, 0);
 	Ws *ws[MAXWS];
 	size_t i;
-	char v[16];
 
 	if (button < BTN_LEFT || button > BTN_MIDDLE)
 		return;
@@ -1046,8 +1041,7 @@ barclick(Bar *b, uint32_t button)
 	} else if (h && h->kind == HitWs && !h->w->active) {
 		for (i = 0, barws(b, ws); ws[i] != h->w; i++)
 			;
-		snprintf(v, sizeof(v), "%zu", i + 1);
-		setenv("WS", v, 1);
+		setnum("WS", i + 1);
 		spawn(button == BTN_RIGHT ? wsfollow : wsmove);
 		unsetenv("WS");
 	} else if (button == BTN_MIDDLE) {
