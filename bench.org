@@ -46,6 +46,9 @@ Notes on the numbers:
 - Wakeups are context switches per second, summed the same way.
 - Each figure is the median of three measured runs, after one discarded
   warm-up run.
+- ivory's row was measured again on 2026-12-17, with this tree: the click,
+  drag and preview changes since the first run. The other bars' rows are from
+  the first run.
 
 ** What each bar showed
 
@@ -71,7 +74,7 @@ service that wasn't running, it went without.
 
 | Bar | Startup (ms) | Threads | PSS (RSS), MB | Mapped files (MB) | Idle CPU % | Idle wakeups/s | Churn CPU % | Churn wakeups/s | sway's churn CPU % |
 |-
-| ivory | 25 | 1 | 2.4 (10.0) | 27 (13) | 0.001 | 0.03 | 0.07 | 5.1 | 0.49 |
+| ivory | 25 | 1 | 2.6 (10.3) | 27 (13) | 0.001 | 0.03 | 0.07 | 5.1 | 0.49 |
 | dwlb | 25 | 6 | 4.7 (26.5) | 46 (18) | 0.003 | 0.13 | 0.00 | 0.0 | 0.42 |
 | yambar | 25 | 6 | 4.5 (14.3) | 65 (28) | 0.003 | 0.97 | 0.11 | 15.6 | 0.58 |
 | swaybar | - | 4 | 5.3 (22.5) | 71 (31) | 0.002 | 0.12 | 0.10 | 6.8 | 0.53 |
@@ -90,7 +93,7 @@ count with it. Read it as about zero.
 
 * Findings
 
-1. *ivory is the lightest bar measured.* 2.4 MB PSS, about half of dwlb,
+1. *ivory is the lightest bar measured.* 2.6 MB PSS, about half of dwlb,
    yambar and swaybar, a tenth of waybar and eww, and a hundred and fiftieth
    of dms. It is also the only one with a single thread: dwlb and yambar each
    start 6, and the shells 28 to 36.
@@ -127,7 +130,7 @@ libraries each one needs (GTK, Qt and so on).
 
 | Bar        | Language     | Version         | SLOC   | Installed    |
 |------------+--------------+-----------------+--------+--------------|
-| ivory      | C, sh        | this tree       | 1,625  | 85 KB        |
+| ivory      | C, sh        | this tree       | 1,701  | 85 KB        |
 | dwlb       | C            | 48dbe00         | 1,739  | 146 KB       |
 | yambar     | C            | 1.11.0          | 17,535 | 368 KB       |
 | swaybar    | C            | sway 1.12       | -      | 115 KB       |
@@ -177,7 +180,7 @@ and valgrind's massif, on a headless sway.
 
 | Bar | Language | Version | SLOC | Installed | Threads | Startup ms | PSS MB | RSS MB | Mapped files | Mapped MB | Idle CPU % | Idle wakeups/s | Churn CPU % | Churn wakeups/s | sway idle CPU % | sway churn CPU % |
 |-
-| ivory | C | this tree | 1,625 | 85 KB | 1 | 25 | 2.4 | 10.0 | 27 | 13 | 0.001 | 0.03 | 0.07 | 5.1 | 0.001 | 0.49 |
+| ivory | C | this tree | 1,701 | 85 KB | 1 | 25 | 2.6 | 10.3 | 27 | 13 | 0.001 | 0.03 | 0.07 | 5.1 | 0.001 | 0.49 |
 | dwlb | C | 48dbe00 | 1,739 | 146 KB | 6 | 25 | 4.7 | 26.5 | 46 | 18 | 0.003 | 0.13 | 0.00 | 0.0 | 0.001 | 0.42 |
 | yambar | C | 1.11.0 | 17,535 | 368 KB | 6 | 25 | 4.5 | 14.3 | 65 | 28 | 0.003 | 0.97 | 0.11 | 15.6 | 0.002 | 0.58 |
 | swaybar | C | sway 1.12 | - | 115 KB | 4 | - | 5.3 | 22.5 | 71 | 31 | 0.002 | 0.12 | 0.10 | 6.8 | 0.001 | 0.53 |

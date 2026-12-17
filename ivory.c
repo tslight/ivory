@@ -75,8 +75,8 @@ struct Ws {
 };
 
 struct Group {
-	struct wl_list link;
 	struct ext_workspace_group_handle_v1 *h;
+	struct wl_list link;
 	Outs outs;
 };
 
@@ -99,6 +99,7 @@ typedef struct {
 	struct wp_fractional_scale_v1 *fs;
 	struct wp_viewport *vp;
 	struct zwp_idle_inhibitor_v1 *inhibit;
+	struct wl_callback *resync; /* a surface again, once any output's going is in */
 	char *outname;
 	int h;             /* logical, as configured */
 	int ow;            /* the output's logical width */
@@ -124,8 +125,8 @@ static struct wl_shm *shm;
 static struct wl_seat *seat;
 static struct wl_pointer *pointer;
 static struct zwlr_layer_shell_v1 *layershell;
-static struct zwlr_foreign_toplevel_manager_v1 *toplevelmgr;
 static struct ext_workspace_manager_v1 *wsmgr;
+static struct zwlr_foreign_toplevel_manager_v1 *toplevelmgr;
 static struct wp_fractional_scale_manager_v1 *scalemgr;
 static struct wp_viewporter *viewporter;
 static struct wp_cursor_shape_manager_v1 *shapemgr;
@@ -717,8 +718,8 @@ current(Task *t)
 
 	if (t->active)
 		return 1;
-	wl_list_for_each(d, &tasks, link)
-		if (d->parent == t->h && d->active)
+	wl_list_for_each(d, &tasks, link) /* or a dialog of it, or of that */
+		if (d->parent == t->h && current(d))
 			return 1;
 	return 0;
 }
@@ -969,7 +970,7 @@ menuat(Bar *b, const char *const *cmd)
 	setenv("MENUY", v, 1);
 	setenv("MENUANCHOR", below ? "bottom-left" : "top-left", 1);
 	setenv("MENUOUTPUT", b->outname ? b->outname : "", 1);
-	launch(cmd);
+	spawn(cmd); /* the menu scopes what it starts */
 	for (i = 0; i < (int)LENGTH(vars); i++)
 		unsetenv(vars[i]);
 }
@@ -1447,7 +1448,7 @@ static void
 newgroup(void *data, struct ext_workspace_manager_v1 *m, struct ext_workspace_group_handle_v1 *h)
 {
 	Group *g = ecalloc(1, sizeof(*g));
-	g->h = h;
+	g->h = h; /* reachable till removed */
 	wl_list_insert(groups.prev, &g->link);
 	ext_workspace_group_handle_v1_add_listener(h, &grouplistener, g);
 }
@@ -1500,11 +1501,25 @@ static void barsurface(Bar *b);
 static void barunsurface(Bar *b);
 
 static void
+resynced(void *data, struct wl_callback *cb, uint32_t t)
+{
+	Bar *b = data;
+
+	wl_callback_destroy(cb);
+	b->resync = NULL;
+	barsurface(b);
+}
+static const struct wl_callback_listener resynclistener = { resynced };
+
+static void
 lsclosed(void *data, struct zwlr_layer_surface_v1 *ls)
 {
 	Bar *b = data;
 	barunsurface(b);
-	barsurface(b); /* the compositor may have taken it away for a while */
+	if (!b->resync) { /* the compositor may have taken it away for a while, or for good */
+		b->resync = wl_display_sync(dpy);
+		wl_callback_add_listener(b->resync, &resynclistener, b);
+	}
 }
 
 static const struct zwlr_layer_surface_v1_listener lslistener = {
@@ -1653,6 +1668,8 @@ bardestroy(Bar *b)
 	Group *g;
 
 	barunsurface(b);
+	if (b->resync)
+		wl_callback_destroy(b->resync);
 	wl_list_for_each(t, &tasks, link)
 		delout(&t->outs, b->out);
 	wl_list_for_each(g, &groups, link)

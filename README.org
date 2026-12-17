@@ -78,14 +78,15 @@ ivory. Moonchild's keybindings use the same script, so the two look alike:
 #+end_src
 
 The power menu lists them as the launcher does, ⏻ Lock and so on; quit, which
-quits moonchild, only while moonchild runs. =make install= also adds each to
+quits moonchild, only in a moonchild session. =make install= also adds each to
 the launcher, as ⏻ Lock, ⏻ Caffeine, ⏻ Quit, ⏻ Logout, ⏻ Suspend, ⏻ Reboot
 and ⏻ Poweroff, which sort after the apps until you launch one often enough
 for fuzzel to move it up.
 
 Run from a keybinding, a menu opens in the middle of the screen. ivory opens it
 beside the bar, at the pointer, by setting =MENUANCHOR=, =MENUY= and
-=MENUOUTPUT=; =MENUCOLS= and =MENULINES= say how much fits.
+=MENUOUTPUT=; =MENUCOLS= and =MENULINES= say how much fits. With systemd, each
+app the launcher starts gets a scope of its own in app.slice.
 
 * Requirements
 

@@ -1,7 +1,6 @@
 /* wltest: a Wayland client for the tests
  *
  *   wltest state              workspaces and toplevels, as taskbars see them
- *   wltest act ID             activate a toplevel by app_id
  *   wltest window ID          map a window; print closed when asked to
  *   wltest move X Y           move a virtual pointer
  *   wltest click X Y BUTTON   click there (272 left, 273 right, 274 middle)
@@ -23,7 +22,6 @@
 #define MAXN 64
 
 struct tl {
-	struct zwlr_foreign_toplevel_handle_v1 *h;
 	char id[64];
 	int active, outputs, closed;
 } tls[MAXN];
@@ -99,7 +97,6 @@ newtl(void *d, struct zwlr_foreign_toplevel_manager_v1 *m, struct zwlr_foreign_t
 {
 	if (ntl == MAXN)
 		die("too many toplevels");
-	tls[ntl].h = h;
 	zwlr_foreign_toplevel_handle_v1_add_listener(h, &tll, &tls[ntl++]);
 }
 static void tlfinished(void *d, struct zwlr_foreign_toplevel_manager_v1 *m) {}
@@ -196,17 +193,6 @@ global(void *d, struct wl_registry *r, uint32_t name, const char *iface, uint32_
 static void globalremove(void *d, struct wl_registry *r, uint32_t name) {}
 static const struct wl_registry_listener regl = { global, globalremove };
 
-static struct tl *
-findtl(const char *id)
-{
-	int i;
-	for (i = 0; i < ntl; i++)
-		if (!tls[i].closed && !strcmp(tls[i].id, id))
-			return &tls[i];
-	die("no such toplevel");
-	return NULL;
-}
-
 static void
 state(void)
 {
@@ -271,7 +257,7 @@ main(int argc, char *argv[])
 	struct xdg_toplevel *t;
 
 	if (argc < 2)
-		die("usage: wltest state|act|window|move|click|drag|scroll ...");
+		die("usage: wltest state|window|move|click|drag|scroll ...");
 	if (!(dpy = wl_display_connect(NULL)))
 		die("cannot connect");
 	wl_registry_add_listener(wl_display_get_registry(dpy), &regl, NULL);
@@ -280,10 +266,6 @@ main(int argc, char *argv[])
 	wl_display_roundtrip(dpy);
 
 	if (!strcmp(argv[1], "state")) {
-		state();
-	} else if (!strcmp(argv[1], "act") && argc > 2) {
-		zwlr_foreign_toplevel_handle_v1_activate(findtl(argv[2])->h, seat);
-		wl_display_roundtrip(dpy);
 		state();
 	} else if (!strcmp(argv[1], "window") && argc > 2) {
 		s = wl_compositor_create_surface(comp);

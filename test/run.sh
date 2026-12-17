@@ -46,7 +46,7 @@ pixels() {
 	run grim -t ppm -g "$1" - 2>/dev/null | tail -c "$(($(echo "$1" | sed 's/.* \([0-9]*\)x\([0-9]*\)/\1 * \2/') * 3))" |
 		od -An -v -tx1 -w3 | grep -c "$2"
 }
-some() { [ "$(pixels "$1" "$2")" -gt "${3:-20}" ]; }
+some() { [ "$(pixels "$1" "$2")" -gt 20 ]; }
 none() { [ "$(pixels "$1" "$2")" -eq 0 ]; }
 # the current app's row: its highlight's top, below the workspaces
 highlit() { [ "$(run grim -t ppm -g "4,100 1x500" - 2>/dev/null | tail -c 1500 |
