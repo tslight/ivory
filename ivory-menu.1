@@ -1,0 +1,117 @@
+.TH IVORY\-MENU 1 2026-12-17 ivory "General Commands Manual"
+.SH NAME
+ivory\-menu \- the launcher, clipboard and power menus of ivory and moonchild
+.SH SYNOPSIS
+.B ivory\-menu
+.BR launcher " | " clipboard " | " power
+.br
+.B ivory\-menu
+.BR lock " | " caffeine " | " quit " | " logout " | " suspend " | " reboot " | " poweroff
+.SH DESCRIPTION
+.B ivory\-menu
+opens a
+.BR fuzzel (1)
+menu, or runs one of the power menu's actions directly.
+.BR ivory (1)
+opens its menus with it, beside the bar at the pointer, and
+.BR moonchild (1)
+from its key bindings, in the middle of the screen, so the two look alike.
+.SH MENUS
+.TP
+.B launcher
+The apps fuzzel finds, with as many lines as there are apps to show, up to
+.BR MENULINES :
+those whose desktop entries aren't hidden and whose
+.B TryExec
+can be found, the first of each name.
+With a systemd user manager, each app started from it gets a scope of its
+own in
+.BR app.slice .
+.TP
+.B clipboard
+The history kept by
+.BR cliphist (1),
+as wide as its longest entry, up to
+.BR MENUCOLS .
+The entry picked is copied to the clipboard again with
+.BR wl\-copy (1).
+.TP
+.B power
+\[u23FB] Lock, Caffeine, Quit, Logout, Suspend, Reboot and Poweroff, each
+running the action below.
+Quit is listed only in a moonchild session.
+.SH ACTIONS
+.TP
+.B lock
+Lock the screen with
+.BR waylock (1).
+.TP
+.B caffeine
+Toggle caffeine in ivory: no idling, so no dimming, locking or suspending.
+.TP
+.B quit
+Quit moonchild.
+.TP
+.B logout
+End the login session, with
+.BR loginctl (1).
+.TP
+.BR suspend ", " reboot ", " poweroff
+Through
+.BR systemctl (1).
+.PP
+.B make install
+also puts each action in the launcher, as a desktop entry named
+.BR "\[u23FB] Lock" ,
+.B "\[u23FB] Caffeine"
+and so on.
+They sort after the apps until one is launched often enough for fuzzel to
+move it up.
+.SH ENVIRONMENT
+.TP
+.B MENULINES
+How many lines fit: 20 when unset.
+.TP
+.B MENUCOLS
+How many characters fit across: 80 when unset.
+.TP
+.BR MENUANCHOR ", " MENUY ", " MENUOUTPUT
+Where the menu opens: the corner it is anchored to, its distance from that
+edge, and the output.
+Without them it opens in the middle of the screen.
+.TP
+.B XDG_CURRENT_DESKTOP
+.B moonchild
+adds Quit to the power menu.
+.TP
+.BR XDG_DATA_HOME ", " XDG_DATA_DIRS
+Where the launcher's desktop entries are counted.
+.TP
+.B XDG_RUNTIME_DIR
+Where it looks for the systemd user manager.
+.TP
+.B XDG_SESSION_ID
+The session that
+.B logout
+ends.
+.SH FILES
+.TP
+.IR /usr/share/applications/ivory\-*.desktop
+The power actions, for the launcher.
+.SH CONFIGURATION
+The menus' font, colours and entries are set in the script itself.
+.SH EXIT STATUS
+1 for an unknown argument, and when a menu is closed without a choice;
+otherwise that of the command run.
+.SH EXAMPLES
+.EX
+ivory\-menu launcher
+ivory\-menu suspend
+MENULINES=10 ivory\-menu clipboard
+.EE
+.SH SEE ALSO
+.BR ivory (1),
+.BR moonchild (1),
+.BR fuzzel (1),
+.BR cliphist (1),
+.BR waylock (1)

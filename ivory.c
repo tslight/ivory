@@ -141,8 +141,12 @@ static int dirty;             /* something on the bars may have changed */
 static Bar *pbar;             /* the bar under the pointer */
 static double px, py;         /* where on it */
 static Task *previewed;       /* the app hovered long enough, which moonchild shows */
-static Task *dragged;         /* the app a left press holds, moved where it is dragged */
-static int drag;              /* 1: a left press on an app is held; more: and moves owed, plus 1 */
+static Task *dragged;         /* the app a left press holds; NULL once announced again, till found */
+static const char *const *dragpin; /* or the pinned app it holds */
+static int dragi;             /* its place in the bar's hits, or where it's asked to be */
+static int drag;              /* 1: a left press on an app is held; 2: and it was moved */
+static int owed;              /* orderedby hasn't announced the move asked of it yet */
+static uint32_t enterserial;  /* for the cursor's shape */
 static int ordered;           /* the compositor keeps the apps' order: orderedby */
 static int hoverfd, clockfd, sigfd;
 static double barscroll;      /* vertical scroll since the last step */
@@ -901,6 +905,13 @@ preview(Task *t, Hit *h)
 	previewed = t;
 }
 
+static void
+shape(uint32_t s)
+{
+	if (shapedev)
+		wp_cursor_shape_device_v1_set_shape(shapedev, enterserial, s);
+}
+
 /* hover() in ms, or never with 0 */
 static void
 hoverin(int ms)
@@ -908,33 +919,70 @@ hoverin(int ms)
 	timerfd_settime(hoverfd, 0, &(struct itimerspec){ .it_value = { ms / 1000, ms % 1000 * 1000000 } }, NULL);
 }
 
-/* t takes to's place in the bar, steps away, the apps between shifting over */
+/* the pinned app held takes to's place, the ones between shifting over */
 static void
-movetask(Task *t, Task *to, int steps)
+movepin(const char *const *to)
 {
-	if (ordered) { /* a place a signal; each announces them all again, in its order */
-		for (drag = 1; drag <= abs(steps); drag++)
-			spawn(steps < 0 ? taskearlier : tasklater);
-		return;
-	}
-	wl_list_remove(&t->link);
-	wl_list_insert(steps > 0 ? &to->link : to->link.prev, &t->link);
+	size_t i, j;
+
+	for (i = 0; pinned[i] != dragpin; i++)
+		;
+	for (j = 0; pinned[j] != to; j++)
+		;
+	if (i < j)
+		memmove(&pinned[i], &pinned[i + 1], (j - i) * sizeof(*pinned));
+	else
+		memmove(&pinned[j + 1], &pinned[j], (i - j) * sizeof(*pinned));
+	pinned[j] = dragpin;
 	dirty = 1;
 }
 
-/* the app pressed, or once announced again, the focused one, to the app under the pointer */
+/* the app held takes the place under the pointer, the apps between shifting over;
+ * orderedby is asked to, a move at a time, each once the last is announced */
 static void
 dragto(Bar *b)
 {
-	Hit *h = hitat(b, 0);
-	Task *t = NULL;
-	int i;
+	Hit *h = hitat(b, 0), *d = &b->hits[dragi];
+	char v[16];
+	int k;
 
-	for (i = 0; i < b->nhits && !((t = b->hits[i].t) && (dragged ? t == dragged : current(t))); i++)
-		;
-	if (i < b->nhits && h && h->kind == HitTask && h->t != t
-			&& (!ordered || current(t))) /* else the compositor moves another */
-		movetask(dragged = t, h->t, (int)(h - b->hits) - i);
+	if (owed)
+		return;
+	if (dragpin) { /* among the pinned, in ivory's order */
+		if (dragi >= b->nhits || d->pin != dragpin) {
+			drag = 0; /* it opened */
+		} else if (h && h->kind == HitPin && h != d) {
+			movepin(h->pin);
+			drag = 2;
+			dragi = h - b->hits;
+		}
+		return;
+	}
+	if (dragi >= b->nhits || d->kind != HitTask || (dragged && d->t != dragged)) {
+		drag = 0; /* it went, or another came */
+		return;
+	}
+	dragged = d->t;
+	if (!h || h->kind != HitTask || h == d)
+		return;
+	drag = 2;
+	if (ordered) {
+		for (k = 0; b->hits[k].kind != HitTask; k++)
+			;
+		snprintf(v, sizeof(v), "%d", dragi - k + 1);
+		setenv("FROM", v, 1);
+		snprintf(v, sizeof(v), "%d", (int)(h - b->hits) - k + 1);
+		setenv("TO", v, 1);
+		spawn(taskmove);
+		unsetenv("FROM");
+		unsetenv("TO");
+		owed = 1;
+	} else {
+		wl_list_remove(&dragged->link);
+		wl_list_insert(h > d ? &h->t->link : h->t->link.prev, &dragged->link);
+		dirty = 1;
+	}
+	dragi = h - b->hits;
 }
 
 static void
@@ -975,7 +1023,7 @@ menuat(Bar *b, const char *const *cmd)
 		unsetenv(vars[i]);
 }
 
-/* an open app: left focuses it (dragging it moves it), right opens another, middle
+/* an open app: left focuses it, or dragged moves it, right opens another, middle
  * closes it; a pinned app: left launches it here; another workspace: left goes there,
  * right moves the window there and follows, middle only moves it; the current one: left
  * the launcher, right the clipboard; the clock: left mutes; the battery: left toggles
@@ -1014,10 +1062,13 @@ barclick(Bar *b, uint32_t button)
 			launch(pinned[i] + 1);
 		else
 			activate(h->t);
-	} else if (h->kind == HitTask) {
-		activate(h->t);
-		dragged = h->t;
+	} else if ((h->kind == HitTask || h->kind == HitPin) && button == BTN_LEFT) {
+		dragged = h->t; /* focused or launched on release, unless dragged */
+		dragpin = h->pin;
+		dragi = h - b->hits;
 		drag = 1;
+		owed = 0;
+		shape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_GRABBING);
 	} else if (h->kind == HitPin) {
 		launch(h->pin + 1);
 	} else if (h->kind == HitWs) {
@@ -1091,9 +1142,8 @@ pointerenter(void *data, struct wl_pointer *p, uint32_t serial, struct wl_surfac
 {
 	pbar = s ? wl_surface_get_user_data(s) : NULL;
 	pointermotion(data, p, 0, x, y); /* resting where it came in counts as hovering */
-	if (shapedev)
-		wp_cursor_shape_device_v1_set_shape(shapedev, serial,
-			WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
+	enterserial = serial;
+	shape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
 }
 
 static void
@@ -1115,7 +1165,7 @@ pointermotion(void *data, struct wl_pointer *p, uint32_t time, wl_fixed_t x, wl_
 	scrollwhat = -1;
 	if (!pbar)
 		return;
-	if (drag == 1) /* now: a release may come with it */
+	if (drag) /* now: a release may come with it */
 		dragto(pbar);
 	else if (!drag && (!(h = hitat(pbar, 1)) || h->t != previewed)) {
 		preview(NULL, NULL);
@@ -1128,10 +1178,16 @@ static void
 pointerbutton(void *data, struct wl_pointer *p, uint32_t serial, uint32_t time,
 	uint32_t button, uint32_t state)
 {
-	if (pbar && state == WL_POINTER_BUTTON_STATE_PRESSED)
+	if (pbar && state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		barclick(pbar, button);
-	else
-		drag = 0;
+		return;
+	}
+	if (drag == 1 && dragged)
+		activate(dragged);
+	else if (drag == 1 && dragpin)
+		launch(dragpin + 1);
+	shape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT); /* a drag's hand, if any */
+	drag = 0;
 }
 
 static void
@@ -1277,12 +1333,12 @@ taskclosed(void *data, struct zwlr_foreign_toplevel_handle_v1 *h)
 		previewed = NULL;
 		hoverin(1);
 	}
-	if (drag > 1 && current(t)) /* announced again: a move done */
-		drag--;
-	else if (dragged == t || (!dragged && current(t))) /* the app dragged gone */
-		drag = 0;
-	if (dragged == t)
+	if (dragged == t) { /* announced again, the move asked done; else gone */
+		if (!owed)
+			drag = 0;
 		dragged = NULL;
+		owed = 0;
+	}
 	wl_list_for_each(d, &tasks, link)
 		if (d->parent == t->h)
 			d->parent = NULL;
@@ -1800,7 +1856,7 @@ main(int argc, char *argv[])
 			batread();
 		if (dirty)
 			drawall();
-		if (drag == 1 && pbar) /* moves done, on the bar as it is now */
+		if (drag && pbar) /* on the bar as it is now */
 			dragto(pbar);
 		while (wl_display_prepare_read(dpy))
 			if (wl_display_dispatch_pending(dpy) < 0)

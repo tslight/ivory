@@ -1,0 +1,226 @@
+.TH IVORY 1 2026-12-17 ivory "General Commands Manual"
+.SH NAME
+ivory \- a thin vertical bar for Wayland
+.SH SYNOPSIS
+.B ivory
+.RB [ \-v ]
+.SH DESCRIPTION
+.B ivory
+is a bar down the left edge of every output, 48 pixels wide, with the space
+it takes kept free of windows.
+It runs on any compositor with
+.BR wlr\-layer\-shell ,
+and is made for
+.BR moonchild (1),
+which starts it.
+.PP
+From top to bottom it shows:
+.TP
+Workspaces
+The output's workspaces, by name, the current one highlighted
+.RB ( ext\-workspace\-v1 ).
+.TP
+Apps
+The windows open on the workspace the output shows, as icons, the focused one
+highlighted
+.RB ( wlr\-foreign\-toplevel\-management ).
+Dialogs are left out: an app counts as focused when one of its dialogs is.
+After them come the pinned apps that aren't open, dulled: by default
+LibreWolf, Emacs and foot, in that order until dragged.
+.TP
+Battery
+Its charge in percent, followed by
+.B +
+when it isn't discharging, in yellow below 51% and white on red below 25%.
+It is read every 5 minutes by default.
+Without a battery there is none.
+.TP
+Clock
+The time over the date, highlighted while caffeine is on.
+.PP
+An app's icon is found through its desktop entry: the one named after its
+app ID, else one whose
+.B StartupWMClass
+matches it.
+Its
+.B Icon
+is looked up as a PNG in the hicolor theme, the smallest size at least as big
+as the bar needs, else the largest, then in
+.IR /usr/share/pixmaps .
+An app without an icon is shown by the first three letters of its app ID.
+.PP
+ivory draws only when something it shows changes, and otherwise sleeps: once a
+minute for the clock, and for the battery when it is due.
+.SH OPTIONS
+.TP
+.B \-v
+Print the version and exit.
+.SH MOUSE
+.SS Clicking
+.TP
+An open app
+Left click focuses it, once released, unless it was dragged.
+Right click opens another of it, if it is pinned; otherwise it focuses it.
+Middle click closes it.
+.TP
+A pinned app that isn't open
+Left or right click launches it on this workspace, even if it is open on
+another: a left click once released, unless it was dragged.
+.TP
+Another workspace
+Left click goes there.
+Right click moves the focused window there and follows it; middle click only
+moves it.
+.TP
+The current workspace
+Left click opens the launcher, right click the clipboard history, each beside
+the bar at the pointer.
+.TP
+The clock
+Left click mutes or unmutes the audio.
+.TP
+The battery
+Left click turns caffeine on or off.
+.TP
+Empty bar
+Left click splits the screen side by side, right click one above the other;
+again to unsplit.
+.PP
+Other clicks, and other buttons, do nothing.
+.SS Dragging
+Dragging an app with the left button moves it along the bar, without
+focusing it.
+The pointer is a grabbing hand while an app is held.
+Under the compositor named by
+.B orderedby
+in
+.I config.h
+(moonchild), the apps are in the compositor's window order, and dragging moves
+the window in it, a place at a time; elsewhere ivory keeps its own order,
+which dragging changes.
+.PP
+A pinned app that isn't open can be dragged among the other pinned apps, the
+same way, without launching it.
+Their order is ivory's own, and a restart brings back the one in
+.IR config.h .
+.SS Scrolling
+.TP
+Over the workspaces, or between the apps
+Steps through them.
+Scrolling down goes down the bar, natural scrolling or not.
+.TP
+Over an app
+Steps through that app's windows, on any workspace.
+.TP
+Over the battery
+Changes the screen brightness.
+.TP
+Over the clock
+Changes the volume.
+.PP
+A new scroll steps at once; then every 60 units of scrolling, a wheel notch
+each.
+.SS Previews
+Resting the pointer on an app that isn't focused for 300 ms sets the icon's
+rectangle
+.RB ( set_rectangle ),
+and
+.BR moonchild (1)
+answers with a preview of the window beside the bar.
+Moving off the icon hides it.
+Other compositors take the rectangle as a hint for minimising, so on them
+resting on an app does nothing.
+.SH CAFFEINE
+Caffeine keeps the outputs from idling: no dimming, locking or suspending
+by an idle daemon such as
+.BR swayidle (1).
+ivory holds an idle inhibitor on each of its bars while it is on.
+It is toggled by clicking the battery, by
+.BR "ivory\-menu caffeine" ,
+or by
+.BR SIGRTMIN :
+.PP
+.EX
+pkill \-RTMIN \-x ivory
+.EE
+.SH SIGNALS
+.TP
+.B SIGRTMIN
+Toggle caffeine.
+.TP
+.BR SIGINT ", " SIGTERM ", " SIGHUP
+Exit.
+.SH COMPOSITOR COMMANDS
+Moving windows between workspaces, splitting and reordering are the
+compositor's.
+ivory asks for them with the commands
+.BR wsfollow ,
+.BR wsmove ,
+.BR splitbeside ,
+.B splitbelow
+and
+.B taskmove
+in
+.IR config.h ,
+by default signals to moonchild.
+On another compositor, point them at its own commands, for example
+.BR swaymsg (1).
+.B wsfollow
+and
+.B wsmove
+get the workspace's place on the bar, from 1, in
+.BR $WS ;
+.B taskmove
+gets the dragged app's place in
+.B $FROM
+and the place to move it to in
+.BR $TO .
+.SH CONFIGURATION
+ivory is configured by editing
+.I config.h
+and rebuilding.
+It holds the bar's width, font and colours, the clock's format, the battery's
+name, colours and how often it is read, the scroll step, the hover delay, the
+commands above, the menus' and scrolling's commands, and the pinned apps.
+.PP
+The menus' looks and entries are in
+.BR ivory\-menu (1).
+.SH ENVIRONMENT
+.TP
+.B XDG_CURRENT_DESKTOP
+Compared with
+.B orderedby
+to tell whether the compositor keeps the apps' order.
+.TP
+.BR XDG_DATA_HOME ", " XDG_DATA_DIRS
+Where desktop entries and icons are looked for.
+.TP
+.BR MENUCOLS ", " MENULINES ", " MENUY ", " MENUANCHOR ", " MENUOUTPUT
+Set for the menus it opens: how much fits beside the bar, and where.
+.SH FILES
+.TP
+.IR /sys/class/power_supply/BAT0/
+The battery read.
+.SH EXIT STATUS
+0 when ended by a signal, or when the compositor goes; 1 when it can't start, for example without a
+Wayland display or
+.BR wlr\-layer\-shell .
+.SH EXAMPLES
+Start it from sway's config:
+.PP
+.EX
+exec ivory
+.EE
+.PP
+Toggle caffeine from a script:
+.PP
+.EX
+pkill \-RTMIN \-x ivory
+.EE
+.SH SEE ALSO
+.BR ivory\-menu (1),
+.BR moonchild (1),
+.BR fuzzel (1),
+.BR swayidle (1),
+.BR wpctl (1),
+.BR brightnessctl (1)

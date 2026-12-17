@@ -31,11 +31,10 @@ static const char *splitbelow[]  = { "pkill", "-RTMIN+22", "-x", "moonchild", NU
 static const char *wsfollow[] = { "/bin/sh", "-c", "pkill -RTMIN+$WS -x moonchild", NULL };
 static const char *wsmove[]   = { "/bin/sh", "-c", "pkill -RTMIN+$((WS + 10)) -x moonchild", NULL };
 /* dragging an app under the compositor XDG_CURRENT_DESKTOP calls orderedby, which keeps the
- * apps' order and announces them again in it, asks it to move the app a place earlier, later;
- * elsewhere ivory keeps its own order */
+ * apps' order and announces them again in it, asks it to move the app at place $FROM to $TO,
+ * from 1; elsewhere ivory keeps its own order */
 static const char *orderedby = "moonchild";
-static const char *taskearlier[] = { "pkill", "-RTMIN+23", "-x", "moonchild", NULL };
-static const char *tasklater[]   = { "pkill", "-RTMIN+24", "-x", "moonchild", NULL };
+static const char *taskmove[] = { "/bin/sh", "-c", "pkill -RTMIN+25 -q $((FROM * 256 + TO)) -x moonchild", NULL };
 /* scrolling up, down on the battery, the clock */
 static const char *brightup[]   = { "brightnessctl", "-q", "set", "5%+", NULL };
 static const char *brightdown[] = { "brightnessctl", "-q", "set", "5%-", NULL };
@@ -43,9 +42,9 @@ static const char *volup[]      = { "wpctl", "set-volume", "-l", "1", "@DEFAULT_
 static const char *voldown[]    = { "wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-", NULL };
 static const char *const *scrollcmds[][2] = { { brightup, brightdown }, { volup, voldown } };
 
-/* always on the bar, dulled while not open: the app_id to match, then argv */
+/* always on the bar, dulled while not open, in this order till dragged: the app_id to match, then argv */
 static const char *termcmd[] = { "foot",      "foot",      NULL };
 static const char *editcmd[] = { "emacs",     "emacs",     NULL };
 static const char *wwwcmd[]  = { "librewolf", "librewolf", NULL };
-static const char *const *pinned[] = { termcmd, editcmd, wwwcmd };
+static const char *const *pinned[] = { wwwcmd, editcmd, termcmd };
 static const int pinalpha         = 0xa0; /* of 0xff */

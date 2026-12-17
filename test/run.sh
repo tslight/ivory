@@ -100,8 +100,9 @@ mkdir -p "$t/bin"
 printf '#!/bin/sh\necho "$1" >> "%s/menus"\n' "$t" > "$t/bin/ivory-menu"
 printf '#!/bin/sh\necho "$*" >> "%s/signals"\n' "$t" > "$t/bin/pkill"
 printf '#!/bin/sh\necho foot >> "%s/launched"\n' "$t" > "$t/bin/foot"
+printf '#!/bin/sh\necho librewolf >> "%s/launched"\n' "$t" > "$t/bin/librewolf"
 printf '#!/bin/sh\necho "$*" >> "%s/wpctl"\n' "$t" > "$t/bin/wpctl"
-chmod +x "$t/bin/ivory-menu" "$t/bin/pkill" "$t/bin/foot" "$t/bin/wpctl"
+chmod +x "$t/bin/ivory-menu" "$t/bin/pkill" "$t/bin/foot" "$t/bin/librewolf" "$t/bin/wpctl"
 (PATH="$t/bin:$PATH"; xrun ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1 \
 	"$t/build/ivory" > "$t/log" 2>&1) &
 iv=$!
@@ -124,13 +125,16 @@ check "clicking another workspace goes there" soon has "ws 2 active"
 c scroll 24 4 -1
 check "scrolling over the workspaces steps them" soon has "ws 1 active"
 
-# rows: a at 280, b at 320, then the pinned foot, emacs and librewolf
+# rows: a at 280, b at 320, then the pinned librewolf, emacs and foot
 c move 24 280
 sleep 0.6
 check "hovering over an app doesn't focus it" has "top b active shown"
 c drag 24 280 24 320
-check "a left press focuses an app" soon has "top a active shown"
-check "and dragging it moves it in the bar" soon highlit 302
+sleep 0.5
+check "dragging an app doesn't focus it" has "top b active shown"
+c click 24 320 272
+check "it moved down the bar, where a click focuses it" soon has "top a active shown"
+check "and highlights it there" soon highlit 302
 msg -q workspace 2
 cbg window a > "$t/a2"; wa2=$bgpid
 soon napps a 2
@@ -143,8 +147,12 @@ soon napps a 1
 cbg window foot > "$t/foot"; wf=$bgpid
 soon has "top foot active shown"
 msg -q workspace 1
-c click 24 360 272
-check "a pinned app open elsewhere is launched here" soon grep -qx foot "$t/launched"
+c drag 24 360 24 440
+sleep 0.5
+check "dragging a pinned app doesn't launch it" [ ! -e "$t/launched" ]
+c click 24 400 272
+check "it moved down the bar, past foot, a pinned app open elsewhere, which a click launches here" \
+	soon grep -qx foot "$t/launched"
 check "without going there" has "ws 1 active"
 kill "$wf"
 soon napps foot 0

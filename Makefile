@@ -1,6 +1,7 @@
 # fcft is linked directly: its .pc pulls in tllist, a header-only build dep.
 VERSION = 0.1
 PREFIX  = /usr/local
+MANPREFIX = $(PREFIX)/share/man
 ACTIONS = lock caffeine quit logout suspend reboot poweroff
 PKG_CONFIG = pkg-config
 PKGS    = wayland-client pixman-1 libpng
@@ -53,6 +54,8 @@ test:
 install: ivory
 	install -Dm755 ivory $(DESTDIR)$(PREFIX)/bin/ivory
 	install -Dm755 ivory-menu $(DESTDIR)$(PREFIX)/bin/ivory-menu
+	install -Dm644 ivory.1 $(DESTDIR)$(MANPREFIX)/man1/ivory.1
+	install -Dm644 ivory-menu.1 $(DESTDIR)$(MANPREFIX)/man1/ivory-menu.1
 	install -d $(DESTDIR)$(PREFIX)/share/applications
 	for a in $(ACTIONS); do \
 		printf '[Desktop Entry]\nType=Application\nName=⏻ %s\nExec=ivory-menu %s\n' \
@@ -60,7 +63,8 @@ install: ivory
 	done
 
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/ivory $(DESTDIR)$(PREFIX)/bin/ivory-menu
+	rm -f $(DESTDIR)$(PREFIX)/bin/ivory $(DESTDIR)$(PREFIX)/bin/ivory-menu \
+	      $(DESTDIR)$(MANPREFIX)/man1/ivory.1 $(DESTDIR)$(MANPREFIX)/man1/ivory-menu.1
 	for a in $(ACTIONS); do rm -f $(DESTDIR)$(PREFIX)/share/applications/ivory-$$a.desktop; done
 
 .PHONY: all clean test install uninstall
