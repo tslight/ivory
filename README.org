@@ -12,6 +12,10 @@ It was born inside [[https://github.com/tslight/moonchild][Moonchild]], the comp
 that each could go its own way: Moonchild with any bar, Ivory with any
 wlroots-style Wayland compositor.
 
+* In Use
+
+#+HTML: <p align="center"><img src="assets/demo.gif" width="100%" alt="ivory with moonchild: pinned apps, launching, the bar following the focus, dragging apps to reorder them, previews, scrolling, workspaces, the menus and caffeine"></p>
+
 * What it shows
 
 Top to bottom:
