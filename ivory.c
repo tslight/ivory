@@ -946,14 +946,23 @@ movepin(const char *const *to)
 	dirty = 1;
 }
 
+/* hits[i]'s place among the bar's apps, from 1 */
+static void
+setplace(Bar *b, const char *name, int i)
+{
+	int k;
+
+	for (k = 0; b->hits[k].kind != HitTask; k++)
+		;
+	setnum(name, i - k + 1);
+}
+
 /* the app held takes the place under the pointer, the apps between shifting over;
  * orderedby is asked to, a move at a time, each once the last is announced */
 static void
 dragto(Bar *b)
 {
 	Hit *h = hitat(b, 0), *d = &b->hits[dragi];
-	int k;
-
 	if (owed)
 		return;
 	if (dragpin) { /* among the pinned, in ivory's order */
@@ -975,10 +984,8 @@ dragto(Bar *b)
 		return;
 	drag = 2;
 	if (ordered) {
-		for (k = 0; b->hits[k].kind != HitTask; k++)
-			;
-		setnum("FROM", dragi - k + 1);
-		setnum("TO", h - b->hits - k + 1);
+		setplace(b, "FROM", dragi);
+		setplace(b, "TO", h - b->hits);
 		spawn(taskmove);
 		unsetenv("FROM");
 		unsetenv("TO");
@@ -1038,7 +1045,7 @@ barclick(Bar *b, uint32_t button)
 	if (h && h->kind == HitWs && !h->w->active && button == BTN_LEFT) {
 		ext_workspace_handle_v1_activate(h->w->h);
 		ext_workspace_manager_v1_commit(wsmgr);
-	} else if (h && h->kind == HitWs && !h->w->active) {
+	} else if (h && h->kind == HitWs && (!h->w->active || drag)) {
 		for (i = 0, barws(b, ws); ws[i] != h->w; i++)
 			;
 		setnum("WS", i + 1);
@@ -1161,7 +1168,7 @@ pointermotion(void *data, struct wl_pointer *p, uint32_t time, wl_fixed_t x, wl_
 		return;
 	if (drag) /* now: a release may come with it */
 		dragto(pbar);
-	else if (!drag && (!(h = hitat(pbar, 1)) || h->t != previewed)) {
+	else if (!(h = hitat(pbar, 1)) || h->t != previewed) {
 		preview(NULL, NULL);
 		if (h && h->t && !current(h->t))
 			hoverin(hoverdelay);
@@ -1172,11 +1179,19 @@ static void
 pointerbutton(void *data, struct wl_pointer *p, uint32_t serial, uint32_t time,
 	uint32_t button, uint32_t state)
 {
+	Hit *h;
+
 	if (pbar && state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		barclick(pbar, button);
 		return;
 	}
-	if (drag == 1 && dragged)
+	if (drag && !dragpin && pbar && px >= 0 && px < barwidth && (h = hitat(pbar, 0)) && h->kind == HitWs) {
+		if (dragged) /* for a compositor that ignores $FROM */
+			activate(dragged);
+		setplace(pbar, "FROM", dragi); /* dropped on a workspace: it moves there, the bar following */
+		barclick(pbar, BTN_RIGHT);
+		unsetenv("FROM");
+	} else if (drag == 1 && dragged)
 		activate(dragged);
 	else if (drag == 1 && dragpin)
 		launch(dragpin + 1);
@@ -1498,8 +1513,8 @@ static void
 newgroup(void *data, struct ext_workspace_manager_v1 *m, struct ext_workspace_group_handle_v1 *h)
 {
 	Group *g = ecalloc(1, sizeof(*g));
-	g->h = h; /* reachable till removed */
 	wl_list_insert(groups.prev, &g->link);
+	g->h = h; /* unread: keeps it reachable for LeakSanitizer till removed */
 	ext_workspace_group_handle_v1_add_listener(h, &grouplistener, g);
 }
 
@@ -1787,7 +1802,6 @@ globalremove(void *data, struct wl_registry *r, uint32_t name)
 	wl_list_for_each(b, &bars, link)
 		if (b->name == name) {
 			bardestroy(b);
-			dirty = 1;
 			return;
 		}
 }

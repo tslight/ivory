@@ -29,8 +29,9 @@ static const char *mutecmd[] = { "wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "t
 static const char *splitbeside[] = CTL("beside");
 static const char *splitbelow[]  = CTL("below");
 /* right click on another workspace moves the focused window there and follows it, middle only
- * moves it; $WS is the workspace's place on the bar, from 1 (sway: swaymsg move to workspace) */
-static const char *wsfollow[] = CTL("follow $WS");
+ * moves it; $WS is the workspace's place on the bar, from 1 (sway: swaymsg move to workspace);
+ * dropping an app there is a right click with $FROM its place, as for taskmove */
+static const char *wsfollow[] = CTL("follow $WS $FROM");
 static const char *wsmove[]   = CTL("send $WS");
 /* dragging an app under the compositor XDG_CURRENT_DESKTOP calls orderedby, which keeps the
  * apps' order and announces them again in it, asks it to move the app at place $FROM to $TO,

@@ -182,7 +182,10 @@ c click 24 35 275
 c click 24 35 273
 c click 24 35 274
 check "right and middle clicks on another workspace ask to move the window there, following it or not, side ones nothing" \
-	soon grep -qzx 'beside.below.follow 2.send 2.' "$t/ctl"
+	soon grep -qzx 'beside.below.follow 2 .send 2.' "$t/ctl"
+c drag 24 300 24 35
+check "dropping an app on another workspace asks to move it there by its place, following it" \
+	soon grep -qzx 'beside.below.follow 2 .send 2.follow 2 1.' "$t/ctl"
 c click 24 35 272
 soon has "ws 2 active"
 
