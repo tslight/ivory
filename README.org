@@ -115,6 +115,28 @@ are simply empty. Caffeine needs idle-inhibit.
 
 or, on Arch, =makepkg -si= with the PKGBUILD.
 
+On NixOS, Moonchild's module (=programs.moonchild.enable=) installs ivory,
+the menus' programs and waylock's PAM. With another compositor, the flake's
+package, and the menus' programs from Requirements:
+
+#+begin_src nix
+  # flake.nix
+  inputs.ivory = {
+    url = "github:tslight/ivory";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  # configuration.nix, given inputs (specialArgs)
+  environment.systemPackages = [
+    inputs.ivory.packages.${pkgs.stdenv.hostPlatform.system}.default
+  ] ++ (with pkgs; [ fuzzel cliphist wl-clipboard brightnessctl wireplumber waylock ]);
+  security.pam.services.waylock = { };
+#+end_src
+
+Your own =config.h=: the package's =overrideAttrs { postPatch = "cp
+${./config.h} config.h"; }=. =nix run github:tslight/ivory= tries it
+without installing.
+
 Then start it from your compositor (Moonchild does so itself), e.g. sway:
 
 #+begin_src conf
